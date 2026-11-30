@@ -2,6 +2,13 @@
    Gemeinsames für beide Designs
    ===================================================================== */
 
+/* Verläufe unter dem (oft transparenten) Rand mitlaufen lassen. Sonst beginnt der Verlauf erst innerhalb
+   des Rands, wird darunter wiederholt und das andere Ende blitzt als feiner Streifen am Rand durch.
+   !important, weil jedes "background:"-Kürzel den Wert sonst wieder zurücksetzt. */
+*, ::before, ::after {
+  background-origin: border-box !important;
+}
+
 /* Farbige Kacheln: "tone-1/2/3" neben "tile". Was daraus wird, bestimmt das Design
    (Sunset: farbiger Verlauf · Neon hell: farbiger Schatten · Neon dunkel: farbiges Glühen). */
 .tone-1 { --tone: var(--tone-1); --tone-bg: var(--tone-1-bg); }
