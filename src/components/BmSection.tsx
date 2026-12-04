@@ -4,7 +4,6 @@
 
 import type { CSSProperties } from 'react'
 import { useData } from '../data/DataProvider'
-import { useTheme } from './ThemeProvider'
 import { useToast } from './Toast'
 import { Icon } from './Icon'
 import {
@@ -38,9 +37,7 @@ function Change({ value }: { value: number }) {
 
 export function BmSection({ semester, semesterLabel, index }: { semester: string; semesterLabel: string; index: number }) {
   const { bm, bmMissing, subjects, online, saveBm } = useData()
-  const { theme } = useTheme()
   const toast = useToast()
-  const neon = theme === 'neon'
 
   const sheet = bmSheet(bm, semester)
   const totals = bmTotals(sheet)
@@ -116,7 +113,7 @@ export function BmSection({ semester, semesterLabel, index }: { semester: string
                     {/* Handy: Punkt über dem Namen (sonst zu schmal), ab Tablet daneben */}
                     <div className="flex flex-col items-center gap-1 sm:flex-row sm:justify-center sm:gap-1.5">
                       <span
-                        className={`h-2.5 w-2.5 shrink-0 ${neon ? 'rounded-[2px]' : 'rounded-full'}`}
+                        className="h-2.5 w-2.5 shrink-0 rounded-full"
                         style={{ background: color ?? 'var(--accent)' }}
                       />
                       <span className="max-w-full truncate text-[12.5px] font-extrabold sm:text-base">{s.name}</span>

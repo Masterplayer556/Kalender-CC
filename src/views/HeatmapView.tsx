@@ -11,7 +11,6 @@ import { busiestWeek, dayLoads, heatLevel, loadCount, monthTotals } from '../lib
 import { PERIOD_KINDS, comparePeriods, periodCovers } from '../lib/periods'
 import type { Entry, StudyBlock } from '../types'
 import { Icon } from '../components/Icon'
-import { useTheme } from '../components/ThemeProvider'
 
 const WEEKDAYS = ['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So']
 
@@ -32,8 +31,6 @@ export function HeatmapView({
   onOpenPeriod: (periodId: string) => void
   onOpenDay: (day: DateKey) => void
 }) {
-  const { theme } = useTheme()
-  const neon = theme === 'neon'
   const { periods, subjectById, entryById, prefs, setPref } = useData()
   const today = todayKey()
   const month = date.slice(0, 7)
@@ -73,7 +70,7 @@ export function HeatmapView({
           </div>
           <div className="grid grid-cols-7 gap-1 md:gap-2">
             {WEEKDAYS.map((w) => (
-              <div key={w} className={`muted pb-1 text-center text-[11px] font-bold tracking-wide uppercase ${neon ? 'font-mono' : ''}`}>
+              <div key={w} className="muted pb-1 text-center text-[11px] font-bold tracking-wide uppercase">
                 {w}
               </div>
             ))}
@@ -104,7 +101,7 @@ export function HeatmapView({
               )
             })}
           </div>
-          <div className={`muted mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 text-[11px] font-bold tracking-wide uppercase ${neon ? 'font-mono' : ''}`}>
+          <div className="muted mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 text-[11px] font-bold tracking-wide uppercase">
             <span className="flex items-center gap-1.5">
               wenig
               {[0, 1, 2, 3].map((l) => (
@@ -145,8 +142,8 @@ export function HeatmapView({
               { n: totals.tests, label: 'Tests' },
               { n: totals.others, label: 'Aufgaben & Co.' },
               { n: totals.study, label: 'Lernzeiten' },
-            ].map((s, i) => (
-              <div key={s.label} className={`p-4 ${neon && i ? 'border-l border-(--line)' : ''}`}>
+            ].map((s) => (
+              <div key={s.label} className="p-4">
                 <div className="num text-4xl">{s.n}</div>
                 <div className="muted mt-1 text-xs font-semibold">{s.label}</div>
               </div>

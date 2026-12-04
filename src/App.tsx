@@ -13,6 +13,8 @@ import { Header } from './components/Header'
 import { SideRail, TabBar } from './components/Nav'
 import { ThemeProvider } from './components/ThemeProvider'
 import { ThemeSync } from './components/ThemeSync'
+import { Celebration } from './components/Celebration'
+import { SunLoader } from './components/SunLoader'
 import { UpdateBanner } from './components/UpdateBanner'
 import { HomeView } from './views/HomeView'
 import { FilterBar } from './components/FilterBar'
@@ -55,7 +57,12 @@ export default function App() {
 
 function AuthGate() {
   const { session, loading } = useAuth()
-  if (loading) return <div className="app-root items-center justify-center text-slate-500">Lädt …</div>
+  if (loading)
+    return (
+      <div className="app-root items-center justify-center">
+        <SunLoader label="Lädt …" />
+      </div>
+    )
   if (!session) return <LoginView />
   return (
     // key: Bei Benutzerwechsel alles frisch aufbauen
@@ -272,7 +279,7 @@ function Shell() {
         <div className="flex min-h-0 flex-1">
           <main ref={mainRef} className="relative min-h-0 min-w-0 flex-1 overflow-hidden">
             {loading ? (
-              <p className="muted p-6 text-center">Lädt Einträge …</p>
+              <SunLoader label="Lädt Einträge …" />
             ) : (
               // Als Liste mit key: React behält die alte Ansicht (samt Scroll-Position) als `leaving`,
               // die neue wird frisch aufgebaut → beide Animationen laufen gleichzeitig.
@@ -309,6 +316,7 @@ function Shell() {
       </div>
 
       {!rail && <TabBar {...navProps} />}
+      <Celebration />
 
       {/* key: bei jedem Öffnen ein frisches Formular */}
       {editor && (

@@ -183,7 +183,7 @@ function FullMonth({
               aria-label={`Tag ${day} öffnen`}
               className={`flex min-w-0 flex-col items-stretch gap-0.5 border-r border-b border-slate-200 p-1 text-left hover:bg-slate-50 dark:border-slate-800 dark:hover:bg-slate-900 ${
                 inMonth ? '' : 'bg-slate-50/60 text-slate-400 dark:bg-slate-900/40'
-              }`}
+              } ${isToday ? 'month-today' : ''}`}
               style={tint ? { backgroundColor: `color-mix(in srgb, ${tint} ${inMonth ? 8 : 4}%, transparent)` } : undefined}
             >
               <span

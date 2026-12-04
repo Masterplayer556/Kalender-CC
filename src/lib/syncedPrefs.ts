@@ -14,8 +14,7 @@ import { asTargets, type Targets } from './targets'
 
 export interface SyncedPrefs {
   gradeTargets?: Targets // Notenziele pro Fach und für den Gesamtschnitt
-  theme?: string // Design: sunset | neon
-  themeMode?: string // auto | light | dark
+  themeMode?: string // Erscheinungsbild: auto | light | dark
   showDone?: boolean // Liste "Als Nächstes": Erledigte anzeigen
   heatmapOpenOnly?: boolean // Heatmap: nur Offenes zählen
   filters?: Filters // Filter nach Kategorie und Fach
@@ -26,7 +25,6 @@ export type PrefName = keyof SyncedPrefs
 
 export const SYNCED_PREFS: PrefName[] = [
   'gradeTargets',
-  'theme',
   'themeMode',
   'showDone',
   'heatmapOpenOnly',
@@ -39,12 +37,12 @@ const localKey = (userId: string, name: PrefName) => `${userId}:${name}`
 
 /**
  * Früher lagen die Einstellungen ohne Benutzer im localStorage ("kalender-pref:<name>"). Sie gehen einmalig an
- * den ersten Benutzer, der sich danach anmeldet, und werden dann entfernt. Design (theme/themeMode) bleibt:
+ * den ersten Benutzer, der sich danach anmeldet, und werden dann entfernt. Hell/Dunkel (themeMode) bleibt:
  * Das ist die Einstellung des Geräts (auch für die Anmeldeseite, siehe lib/theme.ts).
  */
 function adoptLegacyPrefs(userId: string): void {
   for (const name of SYNCED_PREFS) {
-    if (name === 'theme' || name === 'themeMode' || !hasPref(name)) continue
+    if (name === 'themeMode' || !hasPref(name)) continue
     if (!hasPref(localKey(userId, name))) savePref(localKey(userId, name), loadPref<unknown>(name, undefined))
     removePref(name)
   }
@@ -200,8 +198,8 @@ export function mergePrefs(
 export function missingOnServer(local: SyncedPrefs, server: StampedRows): PrefRows {
   const missing: PrefRows = {}
   for (const [name, value] of Object.entries(toRows(local))) {
-    // Das Design speichert jedes Gerät von selbst (auch ohne Auswahl) → erst übernehmen, wenn es aktiv gewählt wird
-    if (name === 'theme' || name === 'themeMode') continue
+    // Hell/Dunkel speichert jedes Gerät von selbst (auch ohne Auswahl) → erst übernehmen, wenn es aktiv gewählt wird
+    if (name === 'themeMode') continue
     if (!(name in server)) missing[name] = value
   }
   return missing

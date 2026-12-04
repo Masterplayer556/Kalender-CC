@@ -1,0 +1,72 @@
+/* =====================================================================
+   Himmel nach Tageszeit (data-sky auf <html>, gesetzt in components/ThemeProvider.tsx)
+   ---------------------------------------------------------------------
+   Die drei Lichtflecken hinter der App wechseln sanft mit der Tageszeit:
+     morning  5–10 Uhr   Sonnenaufgang: Gold und Pfirsich
+     day     10–17 Uhr   (Grundeinstellung in themes.css)
+     evening 17–21 Uhr   Sonnenuntergang: Rose, Magenta, Violett – kräftiger
+     night   21–5 Uhr    Dämmerung: Lila und Indigo
+   Dunkel kommen Sterne dazu (oben dichter, nach unten ausgeblendet).
+   ===================================================================== */
+
+:root[data-sky='morning'] {
+  --ambient:
+    radial-gradient(52% 38% at 6% 16%, rgb(255 204 120 / 0.62), transparent 72%),
+    radial-gradient(40% 30% at 96% 22%, rgb(255 178 150 / 0.36), transparent 72%),
+    radial-gradient(64% 42% at 58% 106%, rgb(255 214 170 / 0.45), transparent 72%);
+}
+:root[data-sky='evening'] {
+  --ambient:
+    radial-gradient(44% 32% at 8% 30%, rgb(255 150 100 / 0.46), transparent 72%),
+    radial-gradient(46% 36% at 96% 26%, rgb(255 110 160 / 0.5), transparent 72%),
+    radial-gradient(66% 46% at 60% 106%, rgb(180 130 255 / 0.5), transparent 72%);
+}
+:root[data-sky='night'] {
+  --ambient:
+    radial-gradient(44% 32% at 8% 24%, rgb(206 176 255 / 0.42), transparent 72%),
+    radial-gradient(40% 30% at 96% 34%, rgb(255 160 196 / 0.3), transparent 72%),
+    radial-gradient(64% 44% at 60% 106%, rgb(150 160 255 / 0.36), transparent 72%);
+}
+
+:root.dark[data-sky='morning'] {
+  --ambient:
+    radial-gradient(52% 38% at 6% 16%, rgb(245 120 30 / 0.24), transparent 72%),
+    radial-gradient(40% 30% at 96% 22%, rgb(240 80 90 / 0.15), transparent 72%),
+    radial-gradient(64% 42% at 58% 106%, rgb(160 80 220 / 0.2), transparent 72%);
+}
+:root.dark[data-sky='evening'] {
+  --ambient:
+    radial-gradient(44% 32% at 8% 30%, rgb(240 90 30 / 0.22), transparent 72%),
+    radial-gradient(46% 36% at 96% 26%, rgb(230 40 110 / 0.26), transparent 72%),
+    radial-gradient(66% 46% at 60% 106%, rgb(130 60 240 / 0.3), transparent 72%);
+}
+:root.dark[data-sky='night'] {
+  --ambient:
+    radial-gradient(44% 32% at 8% 24%, rgb(110 70 220 / 0.22), transparent 72%),
+    radial-gradient(40% 30% at 96% 34%, rgb(210 40 120 / 0.13), transparent 72%),
+    radial-gradient(64% 44% at 60% 106%, rgb(70 60 200 / 0.26), transparent 72%);
+}
+
+/* Sterne: einzelne Punkte, oben am Himmel, nach unten ausgeblendet (die oberste Ebene deckt sie ab) */
+:root.dark {
+  --stars:
+    linear-gradient(180deg, transparent 0%, rgb(19 9 16 / 0.6) 34%, var(--bg) 62%),
+    radial-gradient(1.4px 1.4px at 7% 9%, #fff, transparent),
+    radial-gradient(1px 1px at 14% 31%, rgb(255 240 230 / 0.8), transparent),
+    radial-gradient(1.6px 1.6px at 22% 6%, rgb(255 226 200 / 0.95), transparent),
+    radial-gradient(1px 1px at 29% 19%, rgb(255 255 255 / 0.7), transparent),
+    radial-gradient(1.2px 1.2px at 36% 38%, rgb(255 230 240 / 0.7), transparent),
+    radial-gradient(1px 1px at 41% 12%, rgb(255 255 255 / 0.8), transparent),
+    radial-gradient(1.8px 1.8px at 48% 26%, rgb(255 236 214 / 0.95), transparent),
+    radial-gradient(1px 1px at 55% 5%, rgb(255 255 255 / 0.75), transparent),
+    radial-gradient(1.2px 1.2px at 61% 33%, rgb(255 226 236 / 0.7), transparent),
+    radial-gradient(1px 1px at 67% 15%, rgb(255 255 255 / 0.8), transparent),
+    radial-gradient(1.5px 1.5px at 73% 8%, #fff, transparent),
+    radial-gradient(1px 1px at 79% 27%, rgb(255 240 230 / 0.7), transparent),
+    radial-gradient(1.3px 1.3px at 86% 14%, rgb(255 230 210 / 0.9), transparent),
+    radial-gradient(1px 1px at 92% 36%, rgb(255 255 255 / 0.65), transparent),
+    radial-gradient(1.6px 1.6px at 96% 4%, rgb(255 244 230 / 0.9), transparent),
+    radial-gradient(1px 1px at 3% 44%, rgb(255 255 255 / 0.55), transparent),
+    radial-gradient(1px 1px at 51% 47%, rgb(255 255 255 / 0.5), transparent),
+    radial-gradient(1px 1px at 83% 49%, rgb(255 255 255 / 0.5), transparent);
+}

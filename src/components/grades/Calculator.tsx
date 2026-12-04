@@ -1,5 +1,4 @@
 import { useState } from 'react'
-import { useTheme } from '../ThemeProvider'
 import { formatDate } from '../../lib/dates'
 import { formatGrade, gradeClass, requiredGrade, type Weighted } from '../../lib/grades'
 import { whatIf } from '../../lib/targets'
@@ -7,7 +6,6 @@ import type { Entry } from '../../types'
 
 /** Notenrechner für ein Fach: "Welche Note brauche ich?" – auch für die geplanten Tests – und "Was wäre, wenn …" */
 export function Calculator({ grades, initialTarget, planned }: { grades: Weighted[]; initialTarget?: number; planned: Entry[] }) {
-  const { theme } = useTheme()
   const [targetText, setTargetText] = useState(String(initialTarget ?? 4.5))
   const [weightText, setWeightText] = useState('1')
   const [forReport, setForReport] = useState(true)
@@ -27,7 +25,7 @@ export function Calculator({ grades, initialTarget, planned }: { grades: Weighte
   const guess = Number(guessText.replace(',', '.'))
   const guessValid = guessText.trim() !== '' && guess >= 1 && guess <= 6 && weight > 0
   const after = guessValid ? whatIf(grades, guess, weight) : null
-  const mono = theme === 'neon' ? 'font-mono text-sm' : 'text-[15px]'
+  const text = 'text-[15px]'
 
   return (
     <div className="tile-2 mt-3 space-y-3 p-4">
@@ -45,23 +43,20 @@ export function Calculator({ grades, initialTarget, planned }: { grades: Weighte
           als Zeugnisnote (gerundet)
         </label>
       </div>
-      <div className={mono}>
+      <div className={text}>
         {!valid && 'Ziel zwischen 1 und 6 und Gewicht grösser als 0 eingeben.'}
         {valid && needed > 6 && <>Mit einer Prüfung nicht erreichbar (bräuchte {formatGrade(shown)}).</>}
         {valid && needed <= 1 && <>Schon sicher – jede Note reicht.</>}
         {valid && needed > 1 && needed <= 6 && (
           <div className="flex items-center gap-4">
-            <span className="num ink-accent text-5xl">{formatGrade(shown)}</span>
-            <span className="font-semibold">
-              brauchst du mindestens in der nächsten Prüfung{goal}.
-              {theme === 'neon' && <span className="caret ml-1 inline-block h-4 w-2 bg-(--accent) align-[-2px]" />}
-            </span>
+            <span className="num num-grad text-5xl">{formatGrade(shown)}</span>
+            <span className="font-semibold">brauchst du mindestens in der nächsten Prüfung{goal}.</span>
           </div>
         )}
       </div>
 
       {planned.length > 0 && (
-        <div className={`border-t border-(--line) pt-3 ${mono}`}>
+        <div className={`border-t border-(--line) pt-3 ${text}`}>
           <div className="font-semibold">
             {planned.length === 1 ? 'Geplant bis Semesterende: 1 Test' : `Geplant bis Semesterende: ${planned.length} Tests`}
           </div>
@@ -84,7 +79,7 @@ export function Calculator({ grades, initialTarget, planned }: { grades: Weighte
         </div>
       )}
 
-      <div className={`border-t border-(--line) pt-3 ${mono}`}>
+      <div className={`border-t border-(--line) pt-3 ${text}`}>
         <label className="flex flex-wrap items-center gap-2 text-sm">
           <span className="font-semibold">Was wäre, wenn ich in der nächsten Prüfung eine</span>
           <input

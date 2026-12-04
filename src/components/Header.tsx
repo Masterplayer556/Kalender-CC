@@ -7,9 +7,11 @@ import { formatWeekRange, formatWeekday, isoWeek, parseDateKey, todayKey } from 
 import { useData } from '../data/DataProvider'
 import { pickSemester, semesterLabel, semesterOf } from '../lib/grades'
 import { hasPeriod, isCalendarView, type CalendarView, type Route } from '../lib/router'
+import { SKY_ICON } from '../lib/theme'
 import { Icon } from './Icon'
 import { useMediaQuery } from './useMediaQuery'
 import { useClock } from './useClock'
+import { useTheme } from './ThemeProvider'
 
 const CAL_BUTTONS: { view: CalendarView; label: string; short?: string }[] = [
   { view: 'monat', label: 'Monat' },
@@ -31,14 +33,14 @@ function greeting(h: number): string {
 const monthName = (key: string) => parseDateKey(key).toLocaleDateString('de-CH', { month: 'long' })
 const longDay = (key: string) => parseDateKey(key).toLocaleDateString('de-CH', { day: 'numeric', month: 'long' })
 
-/** Eyebrow und Titel je nach Ansicht */
-function heading(route: Route, email: string, compact: boolean, hour: number, semester: string): { eyebrow: string; title: string } {
+/** Eyebrow und Titel je nach Ansicht. greeting: Begrüssung in kursiver Serifenschrift vor der Eyebrow (nur "Heute"). */
+function heading(route: Route, email: string, compact: boolean, hour: number, semester: string): { eyebrow: string; title: string; greeting?: string } {
   const d = route.date
   switch (route.view) {
     case 'heute': {
       const today = todayKey()
       const date = `${formatWeekday(today, 'long')}, ${longDay(today)}`
-      return { eyebrow: compact ? date : `${greeting(hour)} · ${date}`, title: 'Heute' }
+      return compact ? { eyebrow: date, title: 'Heute' } : { greeting: greeting(hour), eyebrow: date, title: 'Heute' }
     }
     case 'monat':
       return { eyebrow: d.slice(0, 4), title: monthName(d) }
@@ -89,7 +91,10 @@ export function Header({
   const hour = useClock(hourOf) // Begrüssung wechselt auch bei offener App
   const [searchOpen, setSearchOpen] = useState(false)
   const showSearchField = !compact || searchOpen || search !== ''
-  const { eyebrow, title } = search ? { eyebrow: 'Titel und Notizen', title: 'Suche' } : heading(route, session?.user.email ?? '', compact, hour, semester)
+  const { sky } = useTheme()
+  const { eyebrow, title, greeting: hello } = search
+    ? { eyebrow: 'Titel und Notizen', title: 'Suche', greeting: undefined }
+    : heading(route, session?.user.email ?? '', compact, hour, semester)
   const canFilter = isCalendar || route.view === 'heute' || !!search
 
   const searchField = (
@@ -146,7 +151,18 @@ export function Header({
       <div className="flex items-end gap-2">
         {/* key: neuer Titel → kurz einblenden */}
         <div key={title} className="title-in min-w-0 flex-1">
-          <div className="eyebrow truncate">{eyebrow}</div>
+          <div className="eyebrow truncate">
+            {hello && (
+              <>
+                <span className="greeting">
+                  <Icon name={SKY_ICON[sky]} className="h-[0.8em] w-[0.8em]" strokeWidth={2} />
+                  {hello}
+                </span>
+                <span className="mx-1.5">·</span>
+              </>
+            )}
+            {eyebrow}
+          </div>
           <h1 className={`display dot mt-1 truncate ${isCalendar ? 'text-[32px] md:text-[40px]' : 'text-[38px] md:text-[48px]'}`}>
             {title}
           </h1>

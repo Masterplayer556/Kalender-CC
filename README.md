@@ -29,8 +29,9 @@ Eine Kalender-App für **Tests, Aufgaben und Lernzeiten**. Sie läuft im Browser
 - **Heatmap** (im Kalender): der Monat als „Belastung pro Tag“ – je kräftiger ein Tag, desto mehr steht an (Test = 2 Punkte, andere Einträge und Lernzeiten je 1). Die Zahl im Feld ist die Anzahl Einträge und Lernzeiten an diesem Tag (ein Test = 1). Mit **„Nur Offenes“** zählt Erledigtes nicht mit. Punkt = Test, gestrichelter Rand = Ferien, freie Tage oder Lager. Daneben: stressigste Woche, Monat in Zahlen und die Einträge des gewählten Tags (nochmals antippen öffnet den Tag).
 - **Noten-Graphen:** Verlauf des Gesamtschnitts und pro Fach ein eigener Graph (Punkte = einzelne Noten, grösser = höheres Gewicht; Linie = laufender Schnitt; gestrichelt = Grenze 4). Ein Punkt öffnet die Note. Pro Fach und für den Gesamtschnitt lässt sich ein **Ziel** setzen (z. B. 5.5 im Zeugnis): Der Graph zeigt die Ziellinie, die Karte sagt, welche Note es in der nächsten Prüfung (bzw. in jedem der geplanten Tests) mindestens braucht (auf allen Geräten gleich).
 - **BM-Einschätzung** (ganz unten im Noten-Tab): kleine Tabelle mit den Fächern Mathe, Deutsch, Franz und NMG (NT & RZG) nebeneinander und darunter je einem Feld für die **fachliche** und die **persönliche Kompetenz** (8 Felder). Jedes Feld ist **Ja**, **Nein** oder noch offen; nochmals tippen macht es wieder offen. **Ziel: 6 × Ja** – die Sektion zeigt, wie viele Ja noch fehlen, ob das Ziel noch erreichbar ist und den Vergleich mit dem letzten Semester (▲/▼). Gespeichert pro Semester (gleiche Auswahl wie oben bei den Noten) und auf allen Geräten gleich.
-- **Design** (unter „Mehr“): **Sunset** (warm, farbige Kacheln, grosse Zahlen, Sonne mit Strahlen) oder **Neon** (Raster, Mono-Schrift, Lime mit Cyan und Pink – hell mit harten Schatten, dunkel leuchtend) – jeweils **hell, dunkel oder automatisch** nach Systemeinstellung. Gilt auf allen Geräten. Zahlen zählen beim Öffnen hoch und einiges bewegt sich dezent; mit „Bewegung reduzieren“ in den Geräte-Einstellungen bleibt alles ruhig.
-- **Einstellungen auf allen Geräten:** Notenziele, Design (Sunset/Neon, hell/dunkel), Filter, die zuletzt benutzte Kalender-Ansicht, das gewählte Noten-Semester, „Erledigte anzeigen“ und „Nur Offenes“ in der Heatmap sind auf iPad, Handy und Computer gleich. Sie lassen sich auch offline ändern und werden hochgeladen, sobald wieder Internet da ist.
+- **Design „Sunset“:** warm, farbige Kacheln mit feinen Sonnenringen, grosse Zahlen und kursive Akzente („Guten Morgen“, „Tage bis“). In der Kachel „Nächster Test“ steht eine Sonne mit Strahlen über dem Horizont und **sinkt, je näher der Test rückt** – kurz davor wird es Dämmerung mit ersten Sternen, am Testtag ist nur noch ein Rand zu sehen. Der Ferien-Countdown lässt eine kleine Sonne zu den Ferien wandern, „Dein Tag“ ist ein Zeitstrahl mit einer Markierung für **jetzt**, und „Noch diese Woche“ zeigt die Woche als Streifen. **Golden Hour:** Eine Stunde vor einer Lernzeit (und während sie läuft) leuchtet sie warm, auch in der Kachel „Lernplan“. Ist die **letzte Lernzeit eines Tests abgehakt**, geht zur Feier eine Sonne mit Funken auf. Der **Himmel im Hintergrund folgt der Tageszeit** (Morgen goldig, Abend rosa-violett, Nacht lila) und hat ein feines Filmkorn; dunkel kommen Sterne dazu.
+- **Erscheinungsbild** (unter „Mehr“): **hell, dunkel oder automatisch** nach Systemeinstellung. Gilt auf allen Geräten. Zahlen zählen beim Öffnen hoch und einiges bewegt sich dezent; mit „Bewegung reduzieren“ in den Geräte-Einstellungen bleibt alles ruhig.
+- **Einstellungen auf allen Geräten:** Notenziele, hell/dunkel, Filter, die zuletzt benutzte Kalender-Ansicht, das gewählte Noten-Semester, „Erledigte anzeigen“ und „Nur Offenes“ in der Heatmap sind auf iPad, Handy und Computer gleich. Sie lassen sich auch offline ändern und werden hochgeladen, sobald wieder Internet da ist.
 - **Sofort auf allen Geräten:** Sind iPad und iPhone gleichzeitig offen, erscheint eine Änderung auf dem einen Gerät nach etwa einer Sekunde auch auf dem anderen (Supabase Realtime). War die App länger als 30 Sekunden im Hintergrund, lädt sie beim Zurückkehren einmal alles neu.
 - **Offline:** Die zuletzt geladenen Daten bleiben sichtbar. **Abhaken** (Einträge und Lernzeiten) sowie **Einträge anlegen und bearbeiten** (samt Lernzeiten) gehen auch ohne Internet: Die Änderung erscheint sofort und wird hochgeladen, sobald wieder Internet da ist (die Leiste oben zeigt, wie viele Änderungen noch warten). Wurde derselbe Eintrag inzwischen auf einem anderen Gerät gelöscht, bleibt er gelöscht; wurde er dort geändert, gewinnt die neuere Änderung. Anhänge, Löschen, Duplizieren, Noten, Fächer und Ferien brauchen weiterhin Internet.
 
@@ -54,7 +55,7 @@ Eine Kalender-App für **Tests, Aufgaben und Lernzeiten**. Sie läuft im Browser
    Danach `supabase/migrations/006_bm.sql` (BM-Einschätzung im Noten-Tab).
    Danach `supabase/migrations/007_multi_grade_tests.sql` (Tests für mehrere Noten).
    Danach `supabase/migrations/008_bm_yes_no.sql` (BM-Felder als Ja/Nein).
-   Danach `supabase/migrations/009_user_prefs.sql` (Einstellungen wie Notenziele und Design auf allen Geräten gleich).
+   Danach `supabase/migrations/009_user_prefs.sql` (Einstellungen wie Notenziele und hell/dunkel auf allen Geräten gleich).
    Danach `supabase/migrations/010_user_prefs_newer_wins.sql` (bei Einstellungen gewinnt die neuere Änderung, Notenziele pro Fach).
    Danach `supabase/migrations/011_revoke_truncate.sql` (entfernt überflüssige Rechte wie „ganze Tabelle leeren“).
    Danach `supabase/migrations/012_save_entry.sql` (Eintrag und Lernzeiten in einem Schritt speichern – nie mehr nur halb gespeichert).
@@ -171,6 +172,9 @@ src/
 │  ├─ heatmap.ts     Heatmap: Punkte und Anzahl pro Tag, stressigste Woche
 │  ├─ studyBlocks.ts Lernzeiten mit dem Termin mitverschieben
 │  ├─ periods.ts     Ferien & freie Tage: Arten, Tage nachschlagen, Countdown und Schultage
+│  ├─ sun.ts         Sonnenstand in der Kachel „Nächster Test“ (sinkt bis zum Testtag)
+│  ├─ golden.ts      Golden Hour: Lernzeit beginnt bald oder läuft
+│  ├─ celebrate.ts   Wann ein Test fertig gelernt ist (für die kleine Feier)
 │  ├─ files.ts       Anhänge: Symbole, Grössen, Links prüfen
 │  ├─ swipe.ts       Wischgesten erkennen
 │  ├─ filters.ts     Filter und Suche
@@ -185,7 +189,8 @@ src/
 ├─ components/     Bausteine (Formular, Kopfzeile, Filter …)
 │  ├─ home/          Kacheln der Heute-Übersicht
 │  └─ grades/        Fach-Karte, Notenrechner, Ziel-Auswahl des Noten-Tabs
-├─ styles/         Gestaltung (Designs Sunset und Neon), eingebunden über index.css
+├─ styles/         Gestaltung (Design Sunset: Farben, Himmel nach Tageszeit, Bausteine, Animationen, Details),
+│                  eingebunden über index.css
 └─ views/          Die Ansichten Monat, Woche/Tag, Liste, Suche, Fächer, Login
 supabase/migrations/  Datenbankstruktur (SQL)
 tests/                Automatische Tests (npm test)

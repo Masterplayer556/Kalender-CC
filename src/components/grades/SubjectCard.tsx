@@ -5,7 +5,6 @@ import { useData } from '../../data/DataProvider'
 import { GradeChart, type ChartDot } from '../GradeChart'
 import type { GradeRequest } from '../GradeEditor'
 import { Icon } from '../Icon'
-import { useTheme } from '../ThemeProvider'
 import { formatDate, type DateKey } from '../../lib/dates'
 import { formatGrade, roundToHalf, weightedAverage } from '../../lib/grades'
 import { runningAverage } from '../../lib/gradeStats'
@@ -35,7 +34,6 @@ export function SubjectCard({
   onOpenGrade: (req: GradeRequest) => void
 }) {
   const { online } = useData()
-  const { theme } = useTheme()
   const [showCalc, setShowCalc] = useState(false)
   const [showList, setShowList] = useState(false)
   const avg = weightedAverage(grades)!
@@ -59,7 +57,10 @@ export function SubjectCard({
   return (
     <li className="tile tile-in flex flex-col p-4 md:p-5" style={{ '--i': index } as CSSProperties}>
       <div className="flex items-start gap-3">
-        <span className={`mt-1 h-3.5 w-3.5 shrink-0 ${theme === 'neon' ? 'rounded-[3px]' : 'rounded-full'}`} style={{ background: subject.color }} />
+        <span
+          className="mt-1 h-3.5 w-3.5 shrink-0 rounded-full"
+          style={{ background: subject.color, boxShadow: `0 0 0 3px color-mix(in srgb, ${subject.color} 22%, transparent)` }}
+        />
         <div className="min-w-0 flex-1">
           <h3 className="truncate text-lg leading-tight font-extrabold">{subject.name}</h3>
           <div className="muted mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
