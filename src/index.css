@@ -1,13 +1,13 @@
 @import "tailwindcss";
 
 /* Die Gestaltung ist auf mehrere Dateien verteilt (Reihenfolge wichtig – spätere überschreiben frühere):
-     themes.css      Farben und Schriften beider Designs (Sunset, Neon), hell und dunkel
+     themes.css      Farben, Schriften und Formen des Designs (hell und dunkel)
+     sky.css         Himmel im Hintergrund je nach Tageszeit, Sterne im Dunkelmodus
      components.css  Bausteine (Knöpfe, Kacheln, Formulare, Heatmap …) als Tailwind-Klassen
-     shared.css      Gemeinsames für beide Designs (farbige Kacheln, Animationen)
-     sunset.css      Sunset-Besonderheiten
-     neon.css        Neon-Besonderheiten */
+     shared.css      App-Rahmen, Hintergrund, Hilfsklassen und alle Animationen
+     sunset.css      Verzierungen und Details (Sonne, Strahlen, Ringe, Zeitstrahl, Navigation) */
 @import "./styles/themes.css";
+@import "./styles/sky.css";
 @import "./styles/components.css";
 @import "./styles/shared.css";
 @import "./styles/sunset.css";
-@import "./styles/neon.css";

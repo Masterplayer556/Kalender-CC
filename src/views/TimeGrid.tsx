@@ -248,11 +248,11 @@ export function TimeGrid({
                 )
               })}
 
-              {/* Rote Linie: aktuelle Uhrzeit */}
+              {/* Linie der aktuellen Uhrzeit mit kleiner Sonne (Aussehen: .now-line in sunset.css) */}
               {day === today && (
                 <div className="pointer-events-none absolute right-0 left-0 z-10" style={{ top: now * PX_PER_MIN }}>
-                  <div className="h-0.5 bg-(--now)" />
-                  <div className="absolute -top-1 -left-1.5 h-2.5 w-2.5 rounded-full bg-(--now)" />
+                  <div className="now-line h-0.5" />
+                  <div className="now-dot absolute -top-1.5 -left-2 h-3.5 w-3.5 rounded-full" />
                 </div>
               )}
             </div>

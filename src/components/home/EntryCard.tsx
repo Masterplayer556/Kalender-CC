@@ -1,12 +1,10 @@
 import { useData } from '../../data/DataProvider'
 import type { Entry } from '../../types'
 import { Icon } from '../Icon'
-import { useTheme } from '../ThemeProvider'
 
 /** Eintrag in "Dein Tag": Titel, Fach, Haken zum Abhaken */
 export function EntryCard({ entry, color, onOpen, onToggle }: { entry: Entry; color: string; onOpen: () => void; onToggle: (done: boolean) => void }) {
   const { subjectById } = useData()
-  const { theme } = useTheme()
   return (
     // Farbiger Streifen links in der Fachfarbe
     <div className={`tile flex min-h-16 items-center gap-1 pr-2 ${entry.done ? 'opacity-70' : ''}`} style={{ boxShadow: `inset 5px 0 0 ${color}, var(--tile-shadow)` }}>
@@ -15,7 +13,7 @@ export function EntryCard({ entry, color, onOpen, onToggle }: { entry: Entry; co
           <span className={`block truncate text-[17px] font-bold ${entry.done ? 'muted line-through' : ''}`}>{entry.title}</span>
           <span className="mt-1 flex items-center gap-2 text-[13px]">
             <span
-              className={`inline-flex h-[22px] items-center rounded-(--r-chip) px-2 text-xs font-bold ${theme === 'neon' ? 'font-mono uppercase' : ''}`}
+              className="inline-flex h-[22px] items-center rounded-(--r-chip) px-2 text-xs font-bold"
               style={{ background: `color-mix(in srgb, ${color} 16%, transparent)`, color }}
             >
               {entry.subject_id ? subjectById.get(entry.subject_id)?.name : 'ohne Fach'}
@@ -31,8 +29,8 @@ export function EntryCard({ entry, color, onOpen, onToggle }: { entry: Entry; co
         onClick={() => onToggle(!entry.done)}
       >
         <span
-          className={`grid h-7 w-7 place-items-center border-2 ${theme === 'neon' ? 'rounded-md' : 'rounded-[10px]'} ${
-            entry.done ? 'border-transparent bg-green-600 text-white' : 'border-(--line)'
+          className={`grid h-7 w-7 place-items-center rounded-[10px] border-2 ${
+            entry.done ? 'border-transparent bg-green-600 text-white shadow-[0_4px_10px_-3px_rgb(22_163_74/0.6)]' : 'border-(--line)'
           }`}
         >
           {entry.done && <Icon name="check" className="check-pop h-4 w-4" strokeWidth={3.4} />}

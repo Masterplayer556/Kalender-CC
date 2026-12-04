@@ -1,29 +1,22 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react'
-import {
-  applyTheme,
-  isDark,
-  loadMode,
-  loadTheme,
-  saveTheme,
-  systemPrefersDark,
-  type ThemeMode,
-  type ThemeName,
-} from '../lib/theme'
+import { applyTheme, isDark, loadMode, saveMode, skyOf, systemPrefersDark, type Sky, type ThemeMode } from '../lib/theme'
+import { useClock } from './useClock'
 
 interface ThemeState {
-  theme: ThemeName
   mode: ThemeMode
   dark: boolean // tatsächlich dunkel (Modus + Systemeinstellung)
-  setTheme: (t: ThemeName) => void
+  sky: Sky // Tageszeit des Himmels im Hintergrund
   setMode: (m: ThemeMode) => void
 }
 
 const ThemeContext = createContext<ThemeState | null>(null)
 
+const skyNow = (ms: number) => skyOf(new Date(ms).getHours())
+
 export function ThemeProvider({ children }: { children: ReactNode }) {
-  const [theme, setThemeState] = useState<ThemeName>(loadTheme)
   const [mode, setModeState] = useState<ThemeMode>(loadMode)
   const [systemDark, setSystemDark] = useState(systemPrefersDark)
+  const sky = useClock(skyNow) // wechselt auch bei offener App (Morgen → Tag → Abend → Nacht)
 
   // Systemeinstellung (hell/dunkel) live verfolgen – wichtig für "Automatisch"
   useEffect(() => {
@@ -35,15 +28,11 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
 
   const dark = isDark(mode, systemDark)
   useEffect(() => {
-    applyTheme(theme, dark)
-    saveTheme(theme, mode)
-  }, [theme, mode, dark])
+    applyTheme(dark, sky)
+    saveMode(mode)
+  }, [mode, dark, sky])
 
-  return (
-    <ThemeContext.Provider value={{ theme, mode, dark, setTheme: setThemeState, setMode: setModeState }}>
-      {children}
-    </ThemeContext.Provider>
-  )
+  return <ThemeContext.Provider value={{ mode, dark, sky, setMode: setModeState }}>{children}</ThemeContext.Provider>
 }
 
 export function useTheme(): ThemeState {

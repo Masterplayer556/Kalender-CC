@@ -1,16 +1,14 @@
 // Kachel "Ferien": Countdown bis zu den nächsten Ferien mit Schultagen und Fortschritt seit den letzten.
+// Der Fortschritt ist ein Balken, an dessen Ende eine kleine Sonne zu den Ferien wandert (.sun-track).
 
 import { useData } from '../../data/DataProvider'
 import { daysBetween, weeksAndDays, type DateKey } from '../../lib/dates'
 import { comparePeriods, holidayStatus } from '../../lib/periods'
 import { Icon } from '../Icon'
 import type { PeriodRequest } from '../PeriodEditor'
-import { useTheme } from '../ThemeProvider'
 import { Countdown, Tile } from './Tile'
 
 export function HolidayTile({ today, onOpenPeriod }: { today: DateKey; onOpenPeriod: (req: PeriodRequest) => void }) {
-  const { theme } = useTheme()
-  const neon = theme === 'neon'
   const { periods, periodsMissing } = useData()
   const holiday = holidayStatus(periods, today)
   const lastFerien = periods
@@ -30,7 +28,7 @@ export function HolidayTile({ today, onOpenPeriod }: { today: DateKey; onOpenPer
     >
       <div className="flex items-center justify-between">
         <span className="tag-label">Ferien</span>
-        {/* Sonne dreht sich ganz langsam */}
+        {/* Sonne dreht sich ganz langsam, mitten in den Ringen der Kachel */}
         <Icon name="sun" className="tone-ink h-6 w-6 animate-[spin_26s_linear_infinite]" />
       </div>
       {periodsMissing ? (
@@ -39,7 +37,7 @@ export function HolidayTile({ today, onOpenPeriod }: { today: DateKey; onOpenPer
         <p className="mt-auto text-[15px] font-bold">Ferien eintragen, um den Countdown zu sehen →</p>
       ) : holiday.state === 'during' ? (
         <div className="mt-auto">
-          <div className="num text-5xl md:text-6xl">{neon ? 'JETZT' : 'Ferien!'}</div>
+          <div className="serif text-[44px] leading-none md:text-[54px]">Ferien!</div>
           <div className="mt-1 truncate font-bold">{holiday.period.name}</div>
           <div className="muted text-sm">{holiday.daysLeft === 1 ? 'Letzter Tag – geniessen!' : `noch ${holiday.daysLeft} Tage`}</div>
         </div>
@@ -47,18 +45,15 @@ export function HolidayTile({ today, onOpenPeriod }: { today: DateKey; onOpenPer
         <div className="mt-auto">
           <div className="num text-5xl md:text-[64px]"><Countdown days={holiday.daysUntil} delay={80} /></div>
           <div className="mt-1 leading-tight font-bold">
-            {neon ? holiday.period.name : `Tage bis ${holiday.period.name}`}
+            <span className="serif text-[1.3em]">{holiday.daysUntil === 1 ? 'Tag bis' : 'Tage bis'}</span> {holiday.period.name}
           </div>
           {weeksAndDays(holiday.daysUntil) && <div className="text-sm font-semibold opacity-85">= {weeksAndDays(holiday.daysUntil)}</div>}
           <div className="muted text-sm">
             noch {holiday.schoolDays} {holiday.schoolDays === 1 ? 'Schultag' : 'Schultage'}
           </div>
           {ferienProgress !== null && (
-            <div className={`mt-3 h-2 overflow-hidden bg-(--line) ${neon ? 'rounded-[2px]' : 'rounded-full'}`}>
-              <div
-                className={`bar-grow h-full ${neon ? '' : 'rounded-full'}`}
-                style={{ width: `${Math.min(100, Math.max(4, ferienProgress * 100))}%`, background: neon ? 'var(--neon-2)' : 'var(--btn-bg)' }}
-              />
+            <div className="sun-track mt-4 mr-2" role="img" aria-label={`${Math.round(ferienProgress * 100)} % der Zeit seit den letzten Ferien`}>
+              <span style={{ width: `${Math.min(100, Math.max(4, ferienProgress * 100))}%` }} />
             </div>
           )}
         </div>

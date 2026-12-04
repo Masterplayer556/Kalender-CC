@@ -3,12 +3,11 @@
 //   • Punkte = einzelne Noten (grösser = höheres Gewicht), antippen öffnet die Note
 //   • gestrichelt = Grenze 4 (genügend)
 //   • Ziellinie (optional) in Akzentfarbe
-// Sunset: weiche Kurve mit Farbfläche darunter. Neon: gerade Linien, Raster, eckige Punkte, Glühen.
+// Weiche Kurve mit Farbfläche darunter, der Endpunkt (aktueller Stand) leuchtet leicht.
 
 import { useId, useLayoutEffect, useRef, useState } from 'react'
 import { addDays, daysBetween, formatDate, type DateKey } from '../lib/dates'
 import type { TrendPoint } from '../lib/gradeStats'
-import { useTheme } from './ThemeProvider'
 
 export interface ChartDot {
   id: string
@@ -75,8 +74,6 @@ export function GradeChart({
   onDot?: (id: string) => void
   target?: { value: number; label: string } | null // Ziellinie
 }) {
-  const { theme, dark } = useTheme()
-  const neon = theme === 'neon'
   const gradId = useId().replace(/:/g, '')
   const [ref, width] = useWidth<HTMLDivElement>()
 
@@ -103,7 +100,7 @@ export function GradeChart({
   const Y = (v: number) => pad.t + (1 - (v - lo) / (hi - lo || 1)) * innerH
 
   const pts = line.map((p) => [X(p.date), Y(p.value)] as [number, number])
-  const linePath = neon ? pts.map(([x, y], i) => `${i ? 'L' : 'M'}${x},${y}`).join(' ') : smoothPath(pts)
+  const linePath = smoothPath(pts)
   const areaPath = pts.length ? `${linePath} L${pts[pts.length - 1][0]},${pad.t + innerH} L${pts[0][0]},${pad.t + innerH} Z` : ''
 
   // Hilfslinien: ganze Noten im sichtbaren Bereich
@@ -127,8 +124,6 @@ export function GradeChart({
     }
   }
 
-  const axisFont = neon ? "'JetBrains Mono', monospace" : 'inherit'
-  const glow = neon && dark ? `drop-shadow(0 0 6px ${color})` : undefined
   const last = pts[pts.length - 1]
 
   return (
@@ -150,11 +145,11 @@ export function GradeChart({
                 y1={Y(v)}
                 y2={Y(v)}
                 stroke="var(--chart-grid, var(--line))"
-                strokeDasharray={v === 4 ? '5 5' : neon ? '2 4' : undefined}
+                strokeDasharray={v === 4 ? '5 5' : undefined}
                 strokeWidth={v === 4 ? 1.5 : 1}
                 style={v === 4 ? { stroke: 'color-mix(in srgb, var(--chart-axis, var(--muted)) 70%, transparent)' } : undefined}
               />
-              <text x={pad.l - 8} y={Y(v)} dy="0.35em" textAnchor="end" fontSize="11" fill="var(--chart-axis, var(--muted))" fontFamily={axisFont} fontWeight={v === 4 ? 700 : 500}>
+              <text x={pad.l - 8} y={Y(v)} dy="0.35em" textAnchor="end" fontSize="11" fill="var(--chart-axis, var(--muted))" fontWeight={v === 4 ? 700 : 500}>
                 {v}
               </text>
             </g>
@@ -167,9 +162,8 @@ export function GradeChart({
               textAnchor={span > 45 ? 'start' : i === 0 ? 'start' : 'end'}
               fontSize="11"
               fill="var(--chart-axis, var(--muted))"
-              fontFamily={axisFont}
             >
-              {neon ? l.text.toUpperCase() : l.text}
+              {l.text}
             </text>
           ))}
 
@@ -182,7 +176,7 @@ export function GradeChart({
                 y2={Y(target.value)}
                 stroke="currentColor"
                 strokeWidth={2}
-                strokeDasharray={neon ? '6 3' : '1 6'}
+                strokeDasharray="1 6"
                 strokeLinecap="round"
               />
               <text
@@ -192,30 +186,28 @@ export function GradeChart({
                 fontSize="11"
                 fontWeight={800}
                 fill="currentColor"
-                fontFamily={axisFont}
                 stroke="var(--chart-ring, var(--surface))"
                 strokeWidth={3}
                 paintOrder="stroke"
               >
-                {neon ? target.label.toUpperCase() : target.label}
+                {target.label}
               </text>
             </g>
           )}
 
-          {!neon && areaPath && <path d={areaPath} fill={`url(#${gradId})`} />}
-          {neon && areaPath && <path d={areaPath} fill={color} opacity={dark ? 0.08 : 0.1} />}
+          {areaPath && <path d={areaPath} fill={`url(#${gradId})`} />}
 
           {pts.length > 1 && (
             <path
               d={linePath}
               fill="none"
               stroke={color}
-              strokeWidth={neon ? 2 : sparkline ? 3 : 3.5}
+              strokeWidth={sparkline ? 3 : 3.5}
               strokeLinecap="round"
               strokeLinejoin="round"
               pathLength={1}
               className="chart-draw"
-              style={{ ['--len' as string]: 1, filter: glow }}
+              style={{ ['--len' as string]: 1 }}
             />
           )}
 
@@ -227,24 +219,20 @@ export function GradeChart({
               onClick: onDot ? () => onDot(d.id) : undefined,
               style: { cursor: onDot ? 'pointer' : undefined },
             }
-            return neon ? (
-              <rect key={d.id} x={cx - r} y={cy - r} width={r * 2} height={r * 2} rx={1.5} fill="var(--chart-ring, var(--surface))" stroke={color} strokeWidth={2} {...common}>
-                <title>{d.label}</title>
-              </rect>
-            ) : (
+            return (
               <circle key={d.id} cx={cx} cy={cy} r={r} fill={color} stroke="var(--chart-ring, var(--surface))" strokeWidth={2} opacity={0.9} {...common}>
                 <title>{d.label}</title>
               </circle>
             )
           })}
 
-          {/* Endpunkt hervorheben: aktueller Stand */}
-          {last &&
-            (neon ? (
-              <rect x={last[0] - 5} y={last[1] - 5} width={10} height={10} fill={color} style={{ filter: glow }} />
-            ) : (
+          {/* Endpunkt hervorheben: aktueller Stand, mit weichem Schein wie eine kleine Sonne */}
+          {last && (
+            <>
+              <circle cx={last[0]} cy={last[1]} r={sparkline ? 9 : 13} fill={color} opacity={0.18} />
               <circle cx={last[0]} cy={last[1]} r={sparkline ? 4.5 : 6} fill={color} stroke="var(--chart-ring, var(--surface))" strokeWidth={sparkline ? 2 : 3} />
-            ))}
+            </>
+          )}
         </svg>
       )}
     </div>

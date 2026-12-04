@@ -1,5 +1,5 @@
 /* =====================================================================
-   Gemeinsames für beide Designs
+   Grundgerüst: App-Rahmen, Hintergrund, Hilfsklassen und alle Animationen
    ===================================================================== */
 
 /* Verläufe unter dem (oft transparenten) Rand mitlaufen lassen. Sonst beginnt der Verlauf erst innerhalb
@@ -9,8 +9,7 @@
   background-origin: border-box !important;
 }
 
-/* Farbige Kacheln: "tone-1/2/3" neben "tile". Was daraus wird, bestimmt das Design
-   (Sunset: farbiger Verlauf · Neon hell: farbiger Schatten · Neon dunkel: farbiges Glühen). */
+/* Farbige Kacheln: "tone-1/2/3" neben "tile" (Gold, Rosa-Lila, Pfirsich – siehe sunset.css) */
 .tone-1 { --tone: var(--tone-1); --tone-bg: var(--tone-1-bg); }
 .tone-2 { --tone: var(--tone-2); --tone-bg: var(--tone-2-bg); }
 .tone-3 { --tone: var(--tone-3); --tone-bg: var(--tone-3-bg); }
@@ -92,4 +91,214 @@
 /* Haken erscheint mit kleinem Sprung */
 .check-pop {
   animation: check-pop 380ms var(--ease-spring);
+}
+
+/* Der App-Rahmen füllt genau den Bildschirm; Platz für Kamera-Aussparung / Home-Balken des iPads. */
+.app-root {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+}
+/* Himmel hinter der ganzen App: weiche Lichtflecken (je nach Tageszeit, sky.css), dunkel mit Sternen.
+   Er wandert ganz langsam. Eigene Ebene (statt Hintergrund von <body>), damit die Bewegung den Akku schont. */
+.app-root::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background-image: var(--ambient), var(--stars);
+  animation: ambient-drift 28s ease-in-out infinite alternate;
+}
+/* Feines Filmkorn über dem Himmel – macht die Flächen ruhiger und "gedruckt" */
+.app-root::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background-image: var(--grain);
+  opacity: var(--grain-opacity);
+}
+
+/* iPhone: Der Kalender liegt auf einem eigenen Blatt mit runden Ecken oben. So bleibt das Raster ruhig
+   und die Lichtflecken des Hintergrunds werden nicht mit Ferien-Färbungen verwechselt. */
+.cal-sheet {
+  background: var(--surface);
+  border-top: var(--tile-border-w) solid var(--tile-border);
+  border-radius: var(--r-tile) var(--r-tile) 0 0;
+  box-shadow: 0 -8px 26px -10px rgb(0 0 0 / 0.18), inset 0 1px 0 rgb(255 255 255 / 0.05);
+}
+
+/* Scrollbalken am Computer: schmal und ohne eigene Hintergrundfläche */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in srgb, var(--muted) 45%, transparent) transparent;
+}
+
+/* Stundenlinien im Zeitraster (--hour-height wird in der Ansicht gesetzt) */
+.hour-lines {
+  background-image: repeating-linear-gradient(
+    to bottom,
+    var(--hour-line) 0 1px,
+    transparent 1px var(--hour-height)
+  );
+}
+
+/* Lernblöcke: schräg gestreift in der Fachfarbe (--c wird im Element gesetzt) */
+.study-stripes {
+  background-image: repeating-linear-gradient(
+    -45deg,
+    color-mix(in srgb, var(--c) 22%, transparent) 0 6px,
+    color-mix(in srgb, var(--c) 8%, transparent) 6px 12px
+  );
+}
+
+/* Ausblenden der Scrollbalken in waagrechten Leisten */
+.no-scrollbar {
+  scrollbar-width: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+/* ---------------------------------------------------------------------
+   Animationen – kurz, weich und dezent. Alle verwenden dieselbe Kurve: schneller Start,
+   sanftes Auslaufen (wie bei iOS). Bei "Bewegung reduzieren" (iPad: Einstellungen →
+   Bedienungshilfen → Bewegung) werden sie ganz abgeschaltet.
+   --------------------------------------------------------------------- */
+:root {
+  --ease-out-smooth: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-in-smooth: cubic-bezier(0.4, 0, 1, 1);
+  --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1); /* schiesst leicht übers Ziel und federt zurück */
+  --slide-distance: 14%; /* so weit gleiten die Ansichten beim Vor/Zurück */
+}
+
+@keyframes slide-in-next {
+  from { transform: translate3d(var(--slide-distance), 0, 0); opacity: 0; }
+}
+@keyframes slide-in-prev {
+  from { transform: translate3d(calc(-1 * var(--slide-distance)), 0, 0); opacity: 0; }
+}
+/* Die alte Ansicht gleitet von dort weiter, wo der Finger sie losgelassen hat (--from-x) */
+@keyframes slide-out-next {
+  from { transform: translate3d(var(--from-x, 0px), 0, 0); opacity: 1; }
+  to { transform: translate3d(calc(var(--from-x, 0px) - var(--slide-distance)), 0, 0); opacity: 0; }
+}
+@keyframes slide-out-prev {
+  from { transform: translate3d(var(--from-x, 0px), 0, 0); opacity: 1; }
+  to { transform: translate3d(calc(var(--from-x, 0px) + var(--slide-distance)), 0, 0); opacity: 0; }
+}
+@keyframes fade-in {
+  from { opacity: 0; }
+}
+@keyframes fade-out {
+  to { opacity: 0; }
+}
+@keyframes rise-in {
+  from { transform: translate3d(0, 6px, 0); opacity: 0; }
+}
+@keyframes sheet-in {
+  from { transform: translate3d(0, 32px, 0) scale(0.97); opacity: 0; }
+}
+@keyframes sheet-out {
+  to { transform: translate3d(0, 20px, 0) scale(0.97); opacity: 0; }
+}
+@keyframes pop-in {
+  from { transform: translate3d(0, 16px, 0) scale(0.96); opacity: 0; }
+}
+@keyframes tile-in {
+  from { transform: translate3d(0, 22px, 0) scale(0.96); opacity: 0; }
+}
+@keyframes spin {
+  to { transform: rotate(360deg); }
+}
+/* Sonne in der grossen Kachel: sinkt beim Öffnen ein Stück zum Horizont und atmet dann leise */
+@keyframes sun-set {
+  from { transform: translate3d(0, -14px, 0); opacity: 0; }
+}
+@keyframes sun-breathe {
+  50% { transform: scale(1.25); }
+}
+@keyframes glow-breathe {
+  50% { opacity: 0.6; }
+}
+@keyframes shimmer {
+  50% { opacity: 0.45; transform: scaleX(0.82); }
+}
+@keyframes ambient-drift {
+  from { transform: translate3d(-1.5%, 1%, 0) scale(1); }
+  to { transform: translate3d(2%, -2%, 0) scale(1.1); }
+}
+@keyframes live-pulse {
+  50% { opacity: 0.35; }
+}
+@keyframes ping-ring {
+  0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--ping, var(--accent)) 60%, transparent); }
+  55%, 100% { box-shadow: 0 0 0 16px transparent; }
+}
+@keyframes nav-pop {
+  0% { transform: scale(0.7) translateY(3px); }
+  100% { transform: none; }
+}
+@keyframes cell-on {
+  from { transform: scaleX(0.2); opacity: 0; }
+}
+@keyframes grow-x {
+  from { transform: scaleX(0); }
+}
+@keyframes check-pop {
+  0% { transform: scale(0.4); }
+  100% { transform: none; }
+}
+@keyframes draw-line {
+  from { stroke-dashoffset: var(--len, 1000); }
+  to { stroke-dashoffset: 0; }
+}
+
+/* Ebenen im Kalenderbereich: alte und neue Ansicht liegen während des Wechsels übereinander.
+   Die neue Ansicht ohne "fill-mode", sonst überschreibt die Animation das Mitziehen beim Wischen. */
+.view-layer {
+  position: absolute;
+  inset: 0;
+}
+.view-leave-next, .view-leave-prev {
+  will-change: transform, opacity;
+}
+
+/* Zeitraum gewechselt (Pfeile, "Heute" oder Wischen) */
+.view-next { animation: slide-in-next 380ms var(--ease-out-smooth); }
+.view-prev { animation: slide-in-prev 380ms var(--ease-out-smooth); }
+.view-leave-next { animation: slide-out-next 260ms var(--ease-out-smooth) forwards; }
+.view-leave-prev { animation: slide-out-prev 260ms var(--ease-out-smooth) forwards; }
+/* Andere Ansicht (Monat → Woche, Noten, Suche …) */
+.view-fade { animation: rise-in 260ms var(--ease-out-smooth); }
+/* Titel oben wechselt */
+.title-in { animation: rise-in 240ms var(--ease-out-smooth); }
+/* Kacheln im Heute-Dashboard erscheinen leicht versetzt (--i = Reihenfolge) */
+.tile-in { animation: tile-in 620ms cubic-bezier(0.2, 1.15, 0.36, 1) both; animation-delay: calc(var(--i, 0) * 55ms); }
+/* Linien in Diagrammen zeichnen sich ein */
+.chart-draw { stroke-dasharray: var(--len, 1000); animation: draw-line 900ms var(--ease-out-smooth) both; }
+
+/* Dialoge: Hintergrund blendet ein, Fenster gleitet hoch – beim Schliessen umgekehrt */
+.modal-backdrop { animation: fade-in 220ms ease-out; }
+.modal-sheet { animation: sheet-in 340ms var(--ease-out-smooth); }
+.modal-closing { animation: fade-out 180ms var(--ease-in-smooth) forwards; }
+.modal-closing .modal-sheet { animation: sheet-out 180ms var(--ease-in-smooth) forwards; }
+/* Meldung unten ("Rückgängig") */
+.toast-in { animation: pop-in 360ms var(--ease-out-smooth); }
+
+/* Knöpfe geben beim Antippen kurz nach und federn weich zurück (Übergang: siehe button in @layer base / btn) */
+button:not(:disabled):active {
+  transform: scale(0.96);
+  transition-duration: 60ms;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation: none !important;
+    transition: none !important;
+  }
 }

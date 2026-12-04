@@ -10,7 +10,6 @@ import type { GradeRequest } from '../components/GradeEditor'
 import { Delta } from '../components/grades/GradeBadges'
 import { SubjectCard } from '../components/grades/SubjectCard'
 import { TargetPicker } from '../components/grades/TargetPicker'
-import { useTheme } from '../components/ThemeProvider'
 import { addDays, todayKey, type DateKey } from '../lib/dates'
 import {
   ALL_SEMESTERS,
@@ -37,8 +36,6 @@ export function GradesView({
   onGoSubjects: () => void
 }) {
   const { grades, gradesMissing, subjects, entries, gradesByEntry, online, prefs, setPref } = useData()
-  const { theme } = useTheme()
-  const neon = theme === 'neon'
   const today = todayKey()
   const current = semesterOf(today)
   // Gewähltes Semester: auf allen Geräten gleich (Einstellung "gradeSemester")
@@ -113,10 +110,14 @@ export function GradesView({
     )
   }
 
-  // Auf dem Sunset-Verlauf: helle Achsen. Bei Neon: normale Farben.
-  const heroChartStyle = (neon
-    ? {}
-    : { '--chart-axis': 'rgb(255 255 255 / 0.9)', '--chart-grid': 'rgb(255 255 255 / 0.24)', '--chart-ring': '#c2185b', '--chart-target': '#ffe0b8' }) as CSSProperties
+  // Auf dem Verlauf der grossen Kachel: helle Achsen
+  const heroChartStyle = {
+    '--chart-axis': 'rgb(255 255 255 / 0.9)',
+    '--chart-grid': 'rgb(255 255 255 / 0.24)',
+    '--chart-ring': '#c2185b',
+    '--chart-target': '#ffe0b8',
+  } as CSSProperties
+  const glass = 'bg-white/15 shadow-[inset_0_0_0_1px_rgb(255_255_255/0.18)]' // Glas-Flächen auf dem Verlauf
 
   return (
     <div className="h-full overflow-y-auto">
@@ -148,7 +149,7 @@ export function GradesView({
           <section className="tile-hero tile-in relative overflow-hidden p-5 md:p-6" aria-label="Gesamtschnitt">
             <div className="relative grid gap-5 lg:grid-cols-[minmax(0,280px)_minmax(0,1fr)] lg:items-end">
               <div>
-                <div className={`tag-label ${neon ? 'ink-accent' : 'opacity-90'}`}>Gesamtschnitt</div>
+                <div className="tag-label hero-pill inline-block rounded-full px-3 py-1.5">Gesamtschnitt</div>
                 <div className="mt-2 flex items-end gap-3">
                   <span className="num text-[80px] md:text-[96px]"><CountUp value={overall} format={(n) => n.toFixed(2)} /></span>
                   <span className="pb-3"><Delta value={delta} /></span>
@@ -157,7 +158,7 @@ export function GradesView({
                   Ø der Zeugnisnoten · ungerundet {average!.raw.toFixed(2)}
                 </div>
                 <div className="mt-3 flex flex-wrap items-center gap-2">
-                  <TargetPicker value={targets[OVERALL]} onChange={(v) => setTarget(OVERALL, v)} onHero={!neon} />
+                  <TargetPicker value={targets[OVERALL]} onChange={(v) => setTarget(OVERALL, v)} onHero />
                   {targets[OVERALL] !== undefined &&
                     (overall >= targets[OVERALL] ? (
                       <>
@@ -169,25 +170,23 @@ export function GradesView({
                     ))}
                 </div>
                 <div className="mt-4 flex gap-2">
-                  <div className={`flex-1 rounded-(--r-ctl) px-3 py-2 ${neon ? 'border border-(--line)' : 'bg-white/15'}`}>
-                    <div className="num text-2xl">{withGrades.length}</div>
-                    <div className="text-xs font-semibold opacity-85">Fächer</div>
-                  </div>
-                  <div className={`flex-1 rounded-(--r-ctl) px-3 py-2 ${neon ? 'border border-(--line)' : 'bg-white/15'}`}>
-                    <div className="num text-2xl">{visible.length}</div>
-                    <div className="text-xs font-semibold opacity-85">Noten</div>
-                  </div>
-                  <div className={`flex-1 rounded-(--r-ctl) px-3 py-2 ${neon ? 'border border-(--line)' : 'bg-white/15'}`}>
-                    <div className="num text-2xl">{insufficient}</div>
-                    <div className="text-xs font-semibold opacity-85">unter 4</div>
-                  </div>
+                  {[
+                    { n: withGrades.length, label: 'Fächer' },
+                    { n: visible.length, label: 'Noten' },
+                    { n: insufficient, label: 'unter 4' },
+                  ].map((s) => (
+                    <div key={s.label} className={`flex-1 rounded-(--r-ctl) px-3 py-2 ${glass}`}>
+                      <div className="num text-2xl">{s.n}</div>
+                      <div className="text-xs font-semibold opacity-85">{s.label}</div>
+                    </div>
+                  ))}
                 </div>
               </div>
               <div style={heroChartStyle}>
                 {trend.length > 1 ? (
                   <GradeChart
                     line={trend}
-                    color={neon ? 'var(--accent-text)' : '#ffffff'}
+                    color="#ffffff"
                     height={200}
                     range={range}
                     label="Verlauf des Gesamtschnitts"
@@ -203,7 +202,7 @@ export function GradesView({
               {withGrades.map((s, i) => (
                 <span
                   key={s.id}
-                  className={`inline-flex items-center gap-2 rounded-(--r-chip) py-1 pr-1 pl-3 text-sm font-bold ${neon ? 'border border-(--line)' : 'bg-white/15'}`}
+                  className={`inline-flex items-center gap-2 rounded-(--r-chip) py-1 pr-1 pl-3 text-sm font-bold ${glass}`}
                 >
                   {s.name}
                   <span className={`grade-badge rounded-(--r-chip) px-2 py-0.5 ${gradeClass(reportGrades[i])}`}>{formatGrade(reportGrades[i])}</span>

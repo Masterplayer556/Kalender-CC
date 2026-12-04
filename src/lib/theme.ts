@@ -1,40 +1,42 @@
-// Design-Themes: "Sunset" (warm, farbige Kacheln, grosse Zahlen) und "Neon" (Raster, Mono-Schrift, Lime/Cyan/Pink).
-// Jedes Theme gibt es hell und dunkel. Gespeichert wird nur auf diesem Gerät (localStorage).
+// Erscheinungsbild: Das Design heisst "Sunset" (warm, farbige Kacheln, grosse Zahlen, Sonne) und gibt es
+// hell und dunkel. Gespeichert wird der Modus auf diesem Gerät (localStorage) und geräteübergreifend
+// (Einstellung "themeMode", siehe ThemeSync).
 //
-// Umgesetzt über zwei Attribute auf <html>:
-//   data-theme="sunset" | "neon"   → Farben, Schriften, Formen (siehe index.css)
-//   class="dark"                   → Dunkelmodus (Tailwind-Variante "dark:")
+// Umgesetzt über zwei Angaben auf <html>:
+//   class="dark"                               → Dunkelmodus (Tailwind-Variante "dark:")
+//   data-sky="morning|day|evening|night"       → Himmel im Hintergrund folgt der Tageszeit (styles/sky.css)
 
-import { loadPref, savePref } from './cache'
+import { loadPref, removePref, savePref } from './cache'
 
-export type ThemeName = 'sunset' | 'neon'
 export type ThemeMode = 'auto' | 'light' | 'dark'
 
-export const THEMES: Record<ThemeName, { label: string; description: string }> = {
-  sunset: { label: 'Sunset', description: 'Warm, farbige Kacheln, Sonne' },
-  neon: { label: 'Neon', description: 'Raster, Mono-Schrift, leuchtet' },
+export const MODES: Record<ThemeMode, { label: string; description: string }> = {
+  auto: { label: 'Automatisch', description: 'wie das Gerät' },
+  light: { label: 'Hell', description: 'Abendsonne' },
+  dark: { label: 'Dunkel', description: 'Sternenhimmel' },
 }
-export const THEME_NAMES = Object.keys(THEMES) as ThemeName[]
-
-export const MODES: Record<ThemeMode, string> = { auto: 'Automatisch', light: 'Hell', dark: 'Dunkel' }
 export const MODE_NAMES = Object.keys(MODES) as ThemeMode[]
 
-/** Hintergrundfarbe pro Theme und Modus – für die Statusleiste von iOS (meta theme-color). */
-const STATUS_BAR: Record<ThemeName, { light: string; dark: string }> = {
-  sunset: { light: '#fff4ea', dark: '#130910' },
-  neon: { light: '#f3f4ee', dark: '#07090b' },
+/** Tageszeit für den Himmel im Hintergrund */
+export type Sky = 'morning' | 'day' | 'evening' | 'night'
+
+/** Morgen 5–10 Uhr, Tag 10–17, Abend 17–21, Nacht 21–5 */
+export function skyOf(hour: number): Sky {
+  if (hour >= 5 && hour < 10) return 'morning'
+  if (hour >= 10 && hour < 17) return 'day'
+  if (hour >= 17 && hour < 21) return 'evening'
+  return 'night'
 }
 
-export function loadTheme(): ThemeName {
-  const t = loadPref<string>('theme', 'sunset')
-  return THEME_NAMES.includes(t as ThemeName) ? (t as ThemeName) : 'sunset'
-}
+/** Hintergrundfarbe hell und dunkel – für die Statusleiste von iOS (meta theme-color). */
+const STATUS_BAR = { light: '#fff4ea', dark: '#130910' }
+
 export function loadMode(): ThemeMode {
+  removePref('theme') // früher: Wahl zwischen Sunset und Neon – gibt es nicht mehr
   const m = loadPref<string>('themeMode', 'auto')
   return MODE_NAMES.includes(m as ThemeMode) ? (m as ThemeMode) : 'auto'
 }
-export function saveTheme(theme: ThemeName, mode: ThemeMode) {
-  savePref('theme', theme)
+export function saveMode(mode: ThemeMode) {
   savePref('themeMode', mode)
 }
 
@@ -46,18 +48,17 @@ export function isDark(mode: ThemeMode, systemDark: boolean): boolean {
   return mode === 'dark' || (mode === 'auto' && systemDark)
 }
 
-/** Theme auf <html> anwenden (auch vor dem ersten Zeichnen, damit nichts aufblitzt). */
-export function applyTheme(theme: ThemeName, dark: boolean) {
+/** Hell/Dunkel und Himmel auf <html> anwenden (auch vor dem ersten Zeichnen, damit nichts aufblitzt). */
+export function applyTheme(dark: boolean, sky: Sky) {
   const root = document.documentElement
-  root.dataset.theme = theme
   root.classList.toggle('dark', dark)
+  root.dataset.sky = sky
   root.style.colorScheme = dark ? 'dark' : 'light'
-  const color = STATUS_BAR[theme][dark ? 'dark' : 'light']
   let meta = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]')
   if (!meta) {
     meta = document.createElement('meta')
     meta.name = 'theme-color'
     document.head.appendChild(meta)
   }
-  meta.content = color
+  meta.content = STATUS_BAR[dark ? 'dark' : 'light']
 }

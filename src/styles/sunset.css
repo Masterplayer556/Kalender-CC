@@ -1,14 +1,37 @@
 /* =====================================================================
-   Sunset-Besonderheiten
+   Sunset: Verzierungen und Details
+   ---------------------------------------------------------------------
+   Wiederkehrende Motive: Sonne (Scheibe mit Schnitten zum Horizont hin), Strahlen,
+   Ringe wie beim Sonnenaufgang und der Verlauf Orange → Rose → Violett.
    ===================================================================== */
-[data-theme='sunset'] :is(.tone-1, .tone-2, .tone-3) {
-  background: var(--tone-bg);
+
+/* ---------- Farbige Kacheln: Verlauf und Sonnenringe oben rechts ---------- */
+:is(.tone-1, .tone-2, .tone-3) {
+  --ring: color-mix(in srgb, var(--tone) 16%, transparent);
+  --ring-soft: color-mix(in srgb, var(--tone) 9%, transparent);
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  background:
+    radial-gradient(circle at calc(100% - 32px) 32px,
+      transparent 0 22px,
+      var(--ring-soft) 22px 23.5px,
+      transparent 23.5px 44px,
+      var(--ring) 44px 45.5px,
+      transparent 45.5px 70px,
+      var(--ring-soft) 70px 71.5px,
+      transparent 71.5px 98px,
+      color-mix(in srgb, var(--tone) 5%, transparent) 98px 99.5px,
+      transparent 99.5px),
+    var(--tone-bg);
 }
-[data-theme='sunset'] :is(.tone-1, .tone-2, .tone-3) .tag-label {
+:is(.tone-1, .tone-2, .tone-3) .tag-label {
   color: var(--tone);
 }
+
+/* ---------- Schrift-Details ---------- */
 /* Zahl mit Farbverlauf */
-[data-theme='sunset'] .num-grad {
+.num-grad {
   display: inline-block;
   background: var(--grad-text);
   -webkit-background-clip: text;
@@ -16,120 +39,309 @@
   color: transparent;
   -webkit-text-fill-color: transparent;
 }
+.num {
+  font-weight: 800;
+}
+/* Kleine Etiketten: etwas Luft, feiner */
+.tag-label {
+  letter-spacing: 0.09em;
+}
+/* Begrüssung oben ("Guten Morgen"): kursive Serifenschrift mit Sonnensymbol */
+.greeting {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-family: var(--font-serif);
+  font-style: italic;
+  font-size: 1.45em;
+  font-weight: 400;
+  line-height: 1;
+  letter-spacing: 0;
+  color: var(--ink);
+}
+.greeting svg {
+  color: var(--accent-2);
+}
+.dark .greeting svg {
+  color: var(--sun-mid);
+}
+
 /* Seitentitel: kleine Sonne hinter dem Wort */
-[data-theme='sunset'] .display.dot::after {
+.display.dot::after {
   content: '';
   display: inline-block;
   width: 0.2em;
   height: 0.2em;
   margin-left: 0.07em;
   border-radius: 50%;
-  background: var(--btn-bg);
-  box-shadow: 0 0 0.28em rgb(244 63 94 / 0.55);
+  background: radial-gradient(circle at 34% 30%, #ffd27a 0%, #f97316 42%, #e11d48 78%, #c026d3 100%);
+  box-shadow: 0 0 0.3em rgb(244 63 94 / 0.55);
   animation: sun-breathe 3.6s ease-in-out infinite;
 }
-/* Abschnittsüberschrift: farbiger Strich davor */
-[data-theme='sunset'] .section-title::before {
+/* Abschnittsüberschrift: halbe Sonne über dem Horizont */
+.section-title::before {
   content: '';
   display: inline-block;
-  width: 6px;
-  height: 0.82em;
-  margin-right: 9px;
-  border-radius: 3px;
-  background: var(--btn-bg);
-  vertical-align: -0.07em;
+  width: 20px;
+  height: 12px;
+  margin-right: 10px;
+  vertical-align: 0.02em;
+  background:
+    radial-gradient(circle at 50% 9px, #ffc46b 0 1.5px, #f97316 4px, #e11d48 7px, transparent 7.6px) top / 100% 9px no-repeat,
+    linear-gradient(90deg, transparent, #e11d48 25%, #c026d3 75%, transparent) 0 10px / 100% 2px no-repeat;
 }
 
-/* Grosse Kachel: Sonnenstrahlen drehen sich langsam, die Sonne schwebt */
-[data-theme='sunset'] .tile-hero {
+/* ---------- Grosse Kachel ---------- */
+.tile-hero {
+  --sun-x: calc(100% - 84px); /* Mitte der Sonne bzw. der Strahlen */
+  --sun-y: 70px;
+  --sun-r: 44px;
   text-shadow: 0 1px 2px rgb(70 0 30 / 0.22);
+  background:
+    var(--grain-light),
+    radial-gradient(circle at var(--sun-x) var(--sun-y), rgb(255 214 150 / 0.5) 0, rgb(255 170 110 / 0.22) 90px, transparent 210px),
+    radial-gradient(90% 70% at 70% 120%, rgb(255 170 90 / 0.35), transparent 70%),
+    var(--hero);
   /* Noten-Chips auf dem Verlauf: immer die hellen Farben, sonst sind sie im Dunkelmodus kaum lesbar */
   --good-bg: #dcfce7; --good-fg: #166534;
   --ok-bg: #fef3c7; --ok-fg: #92400e;
   --bad-bg: #ffe4e6; --bad-fg: #9f1239;
 }
-[data-theme='sunset'] .tile-hero .grade-badge {
+.tile-hero .grade-badge {
   text-shadow: none;
 }
-[data-theme='sunset'] .tile-hero::before {
-  content: '';
-  position: absolute;
-  z-index: -1;
-  top: -210px;
-  right: -170px;
-  width: 580px;
-  height: 580px;
-  border-radius: 50%;
-  pointer-events: none;
-  background: repeating-conic-gradient(from 0deg, rgb(255 255 255 / 0.1) 0deg 5deg, transparent 5deg 15deg);
-  -webkit-mask-image: radial-gradient(closest-side, #000 0%, rgb(0 0 0 / 0.55) 42%, transparent 74%);
-  mask-image: radial-gradient(closest-side, #000 0%, rgb(0 0 0 / 0.55) 42%, transparent 74%);
-  animation: spin 100s linear infinite;
+/* Grosse Zahl: von Weiss zu warmem Creme, mit weichem Schatten */
+.tile-hero .num {
+  display: inline-block;
+  background: linear-gradient(180deg, #ffffff 35%, #ffe1c8 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  -webkit-text-fill-color: transparent;
+  text-shadow: none;
+  filter: drop-shadow(0 4px 10px rgb(90 0 40 / 0.22));
 }
-[data-theme='sunset'] .tile-hero::after {
+/* Strahlen um die Sonne, drehen sich ganz langsam */
+.tile-hero::before {
   content: '';
   position: absolute;
   z-index: -1;
-  top: 26px;
-  right: 66px;
-  width: 108px;
-  height: 108px;
+  left: calc(var(--sun-x) - 300px);
+  top: calc(var(--sun-y) - 300px);
+  width: 600px;
+  height: 600px;
   border-radius: 50%;
   pointer-events: none;
-  background: radial-gradient(circle at 34% 32%, rgb(255 240 190 / 0.3), rgb(255 200 130 / 0.2) 62%, rgb(255 255 255 / 0.1));
-  box-shadow:
-    0 0 0 30px rgb(255 255 255 / 0.07),
-    0 0 0 64px rgb(255 255 255 / 0.045),
-    0 0 80px 26px rgb(255 190 120 / 0.2);
-  animation: sun-float 8s ease-in-out infinite alternate;
+  background: repeating-conic-gradient(from 0deg, rgb(255 255 255 / 0.11) 0deg 4deg, transparent 4deg 12deg);
+  -webkit-mask-image: radial-gradient(closest-side, transparent 9%, #000 14%, rgb(0 0 0 / 0.5) 44%, transparent 76%);
+  mask-image: radial-gradient(closest-side, transparent 9%, #000 14%, rgb(0 0 0 / 0.5) 44%, transparent 76%);
+  animation: spin 120s linear infinite;
+}
+/* Sonne: Scheibe von Hellgelb zu Orange, unten in Streifen geschnitten wie über dem Meer */
+.tile-hero::after {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  left: calc(var(--sun-x) - var(--sun-r, 54px));
+  top: calc(var(--sun-y) - var(--sun-r, 54px));
+  width: calc(2 * var(--sun-r, 54px));
+  height: calc(2 * var(--sun-r, 54px));
+  border-radius: 50%;
+  pointer-events: none;
+  opacity: var(--sun-opacity, 0.3); /* dezent, wo Inhalt darüber liegt (z. B. Noten-Graph) */
+  background: radial-gradient(circle at 50% 28%, var(--sun-core) 0%, var(--sun-mid) 46%, var(--sun-edge) 100%);
+  -webkit-mask-image: linear-gradient(#000 0 56%, transparent 56% 60%, #000 60% 69%, transparent 69% 74.5%, #000 74.5% 82%, transparent 82% 89%, #000 89%);
+  mask-image: linear-gradient(#000 0 56%, transparent 56% 60%, #000 60% 69%, transparent 69% 74.5%, #000 74.5% 82%, transparent 82% 89%, #000 89%);
+  animation: sun-set 1.2s var(--ease-out-smooth) 120ms both;
+}
+/* Kachel "Nächster Test": Sonne rechts in der Mitte, wo Platz ist (iPad); auf dem iPhone kleiner oben rechts */
+.hero-sun {
+  --sun-x: calc(100% - 150px);
+  --sun-y: 46%;
+  --sun-r: 62px;
+  --sun-opacity: 0.92;
+}
+@media (max-width: 767px) {
+  .hero-sun {
+    --sun-x: calc(100% - 64px);
+    --sun-y: 78px;
+    --sun-r: 27px;
+    --sun-opacity: 0.85;
+  }
+}
+/* Glas-Etikette ("Nächster Test") */
+.hero-pill {
+  background: rgb(255 255 255 / 0.18);
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.26), 0 4px 14px -6px rgb(90 0 40 / 0.35);
+  -webkit-backdrop-filter: blur(6px);
+  backdrop-filter: blur(6px);
+}
+/* Lern-Fortschritt auf dem Verlauf: gefüllte Kästchen leuchten */
+.tile-hero .progress-cells > span.on {
+  box-shadow: 0 0 12px rgb(255 255 255 / 0.55);
 }
 
+/* ---------- Fortschritt mit Sonne am Ende (Ferien-Countdown) ---------- */
+.sun-track {
+  position: relative;
+  height: 8px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--tone, var(--accent)) 16%, transparent);
+}
+.sun-track > span {
+  position: absolute;
+  inset: 0 auto 0 0;
+  border-radius: inherit;
+  background: var(--btn-bg);
+  animation: grow-w 1100ms var(--ease-out-smooth) 220ms both;
+}
+/* Die Sonne sitzt am Ende des Balkens und wandert mit */
+.sun-track > span::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  right: -9px;
+  width: 18px;
+  height: 18px;
+  margin-top: -9px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 36% 32%, #fff6d8 0%, #ffd27a 40%, #ff8a4c 100%);
+  box-shadow: 0 0 0 3px color-mix(in srgb, #ffd27a 30%, transparent), 0 0 16px 4px var(--sun-glow);
+}
+@keyframes grow-w {
+  from { width: 0; }
+}
+
+/* ---------- Zeitstrahl "Dein Tag" ---------- */
+.timeline {
+  position: relative;
+}
+/* Linie hinter den Punkten, im Verlauf des Sonnenuntergangs */
+.timeline::before {
+  content: '';
+  position: absolute;
+  top: 24px;
+  bottom: 24px;
+  left: 59px;
+  width: 2px;
+  border-radius: 1px;
+  background: linear-gradient(180deg, #fb923c, #e11d48 50%, #a855f7);
+  opacity: 0.3;
+}
+.timeline-dot {
+  position: relative;
+  z-index: 1;
+  display: block;
+  width: 12px;
+  height: 12px;
+  margin: 18px auto 0;
+  border-radius: 50%;
+  background: var(--surface);
+  box-shadow: inset 0 0 0 3px var(--dot, var(--accent));
+}
+.timeline-dot.is-done {
+  background: var(--dot, var(--accent));
+  opacity: 0.55;
+}
+/* "Jetzt": kleine Sonne auf dem Strahl, dazu eine feine Linie */
+.timeline-now {
+  color: var(--accent-text);
+}
+.timeline-now .timeline-dot {
+  width: 14px;
+  height: 14px;
+  margin-top: 1px;
+  background: radial-gradient(circle at 36% 32%, #fff6d8 0%, #ffd27a 38%, #f97316 70%, #e11d48 100%);
+  box-shadow: 0 0 0 3px color-mix(in srgb, #fb923c 25%, transparent), 0 0 14px 3px var(--sun-glow);
+  animation: glow-breathe 3.2s ease-in-out infinite;
+}
+.timeline-now-line {
+  height: 1.5px;
+  background: linear-gradient(90deg, var(--accent-text), color-mix(in srgb, var(--accent-text) 0%, transparent));
+}
+
+/* ---------- Aktuelle Uhrzeit in Woche und Tag ---------- */
+.now-line {
+  background: linear-gradient(90deg, #f97316, var(--now) 35%, #c026d3);
+  box-shadow: 0 0 8px rgb(225 29 72 / 0.45);
+}
+.now-dot {
+  background: radial-gradient(circle at 36% 32%, #fff6d8 0%, #ffd27a 36%, #f97316 68%, #e11d48 100%);
+  box-shadow: 0 0 0 2px var(--surface), 0 0 12px 3px var(--sun-glow);
+}
+
+/* ---------- Umschalter, Heute-Markierung, Auswahl ---------- */
 /* Umschalter: gewählter Knopf im Verlauf */
-[data-theme='sunset'] .segment > button[aria-pressed='true'] {
+.segment > button[aria-pressed='true'] {
   background: var(--btn-bg);
   color: #fff;
   box-shadow: var(--btn-glow);
 }
-[data-theme='sunset'] .today-dot {
+.today-dot {
   background: var(--btn-bg);
-  box-shadow: 0 4px 12px -2px rgb(225 29 72 / 0.55);
+  box-shadow: 0 4px 12px -2px rgb(225 29 72 / 0.55), inset 0 1px 0 rgb(255 255 255 / 0.3);
 }
-[data-theme='sunset'] .choice[aria-pressed='true'] {
+.choice[aria-pressed='true'] {
   background: var(--btn-bg);
 }
-[data-theme='sunset'] .sheet-badge {
+.sheet-badge {
   background: var(--btn-bg);
   box-shadow: var(--btn-glow);
 }
 
-/* Navigation: schwebende dunkle Leiste */
-[data-theme='sunset'] .nav-bar {
+/* ---------- Navigation: schwebende dunkle Leiste mit Abendglühen ---------- */
+.nav-bar {
   border-radius: 26px;
-  background: linear-gradient(180deg, #35182b 0%, #1f0d18 100%);
+  background:
+    radial-gradient(120% 90px at 50% 0%, rgb(244 63 94 / 0.22), transparent 80%),
+    var(--nav-bg);
   box-shadow:
     0 18px 40px rgb(36 16 28 / 0.32),
-    inset 0 1px 0 rgb(255 255 255 / 0.1);
+    inset 0 1px 0 rgb(255 255 255 / 0.1),
+    inset 0 0 0 1px rgb(255 255 255 / 0.04);
 }
-[data-theme='sunset'] .nav-item[aria-current='page']::before {
+.nav-tabs.nav-bar {
+  background:
+    radial-gradient(60% 60px at 50% 0%, rgb(244 63 94 / 0.18), transparent 80%),
+    var(--nav-bg);
+}
+.nav-rail .nav-item {
+  border-radius: 18px;
+}
+.nav-item[aria-current='page']::before {
   content: '';
   position: absolute;
   z-index: -1;
   inset: 9px 5px;
   border-radius: 18px;
-  background: linear-gradient(160deg, rgb(255 179 138 / 0.24), rgb(244 63 94 / 0.16));
-  box-shadow: inset 0 0 0 1px rgb(255 179 138 / 0.18);
+  background: linear-gradient(160deg, rgb(255 179 138 / 0.26), rgb(244 63 94 / 0.16));
+  box-shadow: inset 0 0 0 1px rgb(255 179 138 / 0.2), inset 0 1px 0 rgb(255 255 255 / 0.08);
   animation: fade-in 260ms ease-out;
 }
-[data-theme='sunset'] .nav-rail .nav-item[aria-current='page']::before {
+/* kleiner Sonnenpunkt unter dem aktiven Bereich */
+.nav-item[aria-current='page']::after {
+  content: '';
+  position: absolute;
+  bottom: 4px;
+  left: 50%;
+  width: 4px;
+  height: 4px;
+  margin-left: -2px;
+  border-radius: 50%;
+  background: #ffc29e;
+  box-shadow: 0 0 6px 1px rgb(255 160 110 / 0.8);
+}
+.nav-rail .nav-item[aria-current='page']::before {
   inset: 2px 7px;
 }
-[data-theme='sunset'] .nav-plus {
+.nav-rail .nav-item[aria-current='page']::after {
+  bottom: 8px;
+}
+.nav-plus {
   --ping: #f43f5e;
   border-radius: 22px;
   box-shadow:
     0 12px 24px -4px rgb(225 29 72 / 0.55),
-    inset 0 1px 0 rgb(255 255 255 / 0.3);
-}
-[data-theme='sunset'] .num {
-  font-weight: 800;
+    inset 0 1px 0 rgb(255 255 255 / 0.35),
+    inset 0 -2px 6px rgb(120 0 60 / 0.25);
 }

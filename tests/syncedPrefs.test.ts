@@ -19,7 +19,7 @@ const iso = (s: string) => new Date(T(s)).toISOString()
 
 describe('mergePrefs', () => {
   it('Server gewinnt gegenüber dem lokalen Stand', () => {
-    expect(mergePrefs({ theme: 'sunset' }, { theme: { value: 'neon', at: T('10:00') } }, {}, new Set())).toEqual({ theme: 'neon' })
+    expect(mergePrefs({ calendarView: 'monat' }, { calendarView: { value: 'woche', at: T('10:00') } }, {}, new Set())).toEqual({ calendarView: 'woche' })
   })
   it('neuere, noch nicht hochgeladene Änderung gewinnt gegenüber dem Server', () => {
     const next = mergePrefs(
@@ -32,12 +32,12 @@ describe('mergePrefs', () => {
   })
   it('ältere Offline-Änderung verliert gegen eine neuere vom anderen Gerät', () => {
     const next = mergePrefs(
-      { theme: 'sunset' },
-      { theme: { value: 'neon', at: T('11:00') } },
-      { theme: { value: 'sunset', at: T('10:00') } },
+      { calendarView: 'monat' },
+      { calendarView: { value: 'woche', at: T('11:00') } },
+      { calendarView: { value: 'monat', at: T('10:00') } },
       new Set(),
     )
-    expect(next.theme).toBe('neon')
+    expect(next.calendarView).toBe('woche')
   })
   it('während des Ladens geänderte Werte bleiben', () => {
     expect(mergePrefs({ showDone: true }, { showDone: { value: false, at: T('10:00') } }, {}, new Set(['showDone']))).toEqual({
@@ -45,9 +45,9 @@ describe('mergePrefs', () => {
     })
   })
   it('Werte, die der Server nicht kennt, bleiben lokal erhalten', () => {
-    expect(mergePrefs({ themeMode: 'dark' }, { theme: { value: 'neon', at: 1 } }, {}, new Set())).toEqual({
+    expect(mergePrefs({ themeMode: 'dark' }, { calendarView: { value: 'woche', at: 1 } }, {}, new Set())).toEqual({
       themeMode: 'dark',
-      theme: 'neon',
+      calendarView: 'woche',
     })
   })
   it('Notenziele: pro Fach zusammengeführt, nicht als Ganzes überschrieben', () => {
@@ -68,8 +68,15 @@ describe('mergePrefs', () => {
 
 describe('serverRows', () => {
   it('liest Zeitpunkte und ignoriert Unbekanntes', () => {
-    expect(serverRows([{ name: 'theme', value: 'neon', updated_at: iso('10:00') }, { name: 'xyz', value: 1, updated_at: iso('10:00') }])).toEqual({
-      theme: { value: 'neon', at: T('10:00') },
+    // "theme" (früher Sunset/Neon) gibt es nicht mehr: alte Zeilen auf dem Server werden übergangen
+    expect(
+      serverRows([
+        { name: 'themeMode', value: 'dark', updated_at: iso('10:00') },
+        { name: 'theme', value: 'neon', updated_at: iso('10:00') },
+        { name: 'xyz', value: 1, updated_at: iso('10:00') },
+      ]),
+    ).toEqual({
+      themeMode: { value: 'dark', at: T('10:00') },
     })
   })
   it('altes Notenziel-Objekt gilt pro Fach, ausser eine Zeile ist neuer', () => {
@@ -95,14 +102,14 @@ describe('Zeilen', () => {
   })
   it('changedRows: nur geänderte Fächer, entfernte als false', () => {
     expect(changedRows('gradeTargets', { a: 5, b: 4, c: 6 }, { a: 5, b: 4.5 })).toEqual({ 'gradeTarget:b': 4.5, 'gradeTarget:c': false })
-    expect(changedRows('theme', 'sunset', 'neon')).toEqual({ theme: 'neon' })
+    expect(changedRows('themeMode', 'auto', 'dark')).toEqual({ themeMode: 'dark' })
   })
   it('alter Speicherstand der ausstehenden Änderungen wird übernommen', () => {
     expect(normalizePending({ showDone: true, gradeTargets: { gesamt: 5 } }, 7)).toEqual({
       showDone: { value: true, at: 7 },
       'gradeTarget:gesamt': { value: 5, at: 7 },
     })
-    expect(normalizePending({ theme: { value: 'neon', at: 3 } }, 7)).toEqual({ theme: { value: 'neon', at: 3 } })
+    expect(normalizePending({ themeMode: { value: 'dark', at: 3 } }, 7)).toEqual({ themeMode: { value: 'dark', at: 3 } })
   })
 })
 
@@ -112,16 +119,16 @@ describe('missingOnServer', () => {
       'gradeTarget:gesamt': 5,
     })
   })
-  it('Design wird nicht automatisch übernommen', () => {
-    expect(missingOnServer({ theme: 'sunset', themeMode: 'auto' }, {})).toEqual({})
+  it('Hell/Dunkel wird nicht automatisch übernommen', () => {
+    expect(missingOnServer({ themeMode: 'auto' }, {})).toEqual({})
   })
 })
 
 describe('withoutUploaded', () => {
   it('entfernt Hochgeladenes, behält erneut Geändertes', () => {
-    const uploaded = stamp({ showDone: true, theme: 'sunset' }, 1)
-    const pending = { ...uploaded, theme: { value: 'neon', at: 2 } }
-    expect(withoutUploaded(pending, uploaded)).toEqual({ theme: { value: 'neon', at: 2 } })
+    const uploaded = stamp({ showDone: true, themeMode: 'auto' }, 1)
+    const pending = { ...uploaded, themeMode: { value: 'dark', at: 2 } }
+    expect(withoutUploaded(pending, uploaded)).toEqual({ themeMode: { value: 'dark', at: 2 } })
   })
 })
 
@@ -151,13 +158,13 @@ describe('Einstellungen im localStorage pro Benutzer', () => {
     expect(loadLocalPrefs('ben')).toEqual({})
   })
 
-  it('alte Einstellungen ohne Benutzer gehen einmalig an den ersten Benutzer, das Design bleibt beim Gerät', () => {
+  it('alte Einstellungen ohne Benutzer gehen einmalig an den ersten Benutzer, Hell/Dunkel bleibt beim Gerät', () => {
     store.set('kalender-pref:showDone', 'true')
-    store.set('kalender-pref:theme', '"neon"')
+    store.set('kalender-pref:themeMode', '"dark"')
     store.set('andere-app:showDone', 'false')
     expect(loadLocalPrefs('anna')).toEqual({ showDone: true })
     expect(store.has('kalender-pref:showDone')).toBe(false)
-    expect(store.get('kalender-pref:theme')).toBe('"neon"')
+    expect(store.get('kalender-pref:themeMode')).toBe('"dark"')
     expect(store.get('andere-app:showDone')).toBe('false') // fremde Schlüssel (gleiche Origin) bleiben
     expect(loadLocalPrefs('ben')).toEqual({})
   })

@@ -4,7 +4,7 @@
 //               [ Dein Tag ·········· ][ Als Nächstes ]
 //   iPad hoch und iPhone: dieselben Kacheln, enger angeordnet.
 
-import type { ReactNode } from 'react'
+import type { CSSProperties, ReactNode } from 'react'
 import { useClock } from '../components/useClock'
 import { useData } from '../data/DataProvider'
 import { blockTerms, entryColor } from '../lib/categories'
@@ -21,7 +21,6 @@ import { GradeChart } from '../components/GradeChart'
 import type { GradeRequest } from '../components/GradeEditor'
 import { Icon, type IconName } from '../components/Icon'
 import type { PeriodRequest } from '../components/PeriodEditor'
-import { useTheme } from '../components/ThemeProvider'
 import { EntryCard } from '../components/home/EntryCard'
 import { HolidayTile } from '../components/home/HolidayTile'
 import { NextTestTile } from '../components/home/NextTestTile'
@@ -47,11 +46,11 @@ export function HomeView({
   onOpenGrade: (req: GradeRequest) => void
   onGo: (view: 'noten' | 'liste' | 'mehr') => void
 }) {
-  const { theme } = useTheme()
-  const neon = theme === 'neon'
   const { subjectById, entryById, periods, grades, gradesMissing, gradesByEntry, setEntryDone } = useData()
   const today = todayKey()
-  const nowIso = new Date(useClock()).toISOString() // „vorbei – abhaken?“ aktualisiert sich jede Minute
+  const clock = useClock() // „vorbei – abhaken?“ und „jetzt“ im Zeitstrahl aktualisieren sich jede Minute
+  const nowIso = new Date(clock).toISOString()
+  const nowTime = isoToLocal(nowIso).time // "09:41"
   const colorOf = (e: Entry) => entryColor(e, subjectById)
 
   // --- Nächster Test ---
@@ -78,13 +77,15 @@ export function HomeView({
 
   // --- Dein Tag: Zeiträume, Einträge und Lernzeiten nach Uhrzeit ---
   const todayPeriods = periods.filter((p) => periodCovers(p, today)).sort(comparePeriods)
-  type DayItem = { key: string; sort: string; time: string; sub: string; node: ReactNode }
+  type DayItem = { key: string; sort: string; time: string; sub: string; color: string; done: boolean; node: ReactNode }
   const dayItems: DayItem[] = [
     ...entries
       .filter((e) => entryCovers(e, today))
       .map((e) => ({
         key: e.id,
-        sort: e.start_time ?? '',
+        sort: e.start_time ? formatTime(e.start_time) : '',
+        color: colorOf(e),
+        done: e.done,
         time: e.start_time ? formatTime(e.start_time) : '—',
         sub: e.end_time ? `bis ${formatTime(e.end_time)}` : e.start_time ? '' : e.end_date ? 'mehrtägig' : 'offen',
         node: <EntryCard entry={e} color={colorOf(e)} onOpen={() => onOpenEntry(e.id)} onToggle={(done) => setEntryDone(e.id, done).catch((err) => alert(err.message))} />,
@@ -96,6 +97,8 @@ export function HomeView({
         return {
           key: b.id,
           sort: isoToLocal(b.starts_at).time,
+          color: colorOf(entry),
+          done: b.done,
           time: isoToLocal(b.starts_at).time,
           sub: `bis ${blockEndTime(b.starts_at, b.ends_at)}`,
           node: (
@@ -115,6 +118,22 @@ export function HomeView({
         }
       }),
   ].sort((a, b) => a.sort.localeCompare(b.sort))
+  // „jetzt“ im Zeitstrahl: vor dem ersten Eintrag mit Uhrzeit, der noch kommt (nur wenn es Einträge mit Uhrzeit gibt)
+  const hasTimed = dayItems.some((it) => it.sort)
+  const nowIndex = hasTimed ? dayItems.findIndex((it) => it.sort > nowTime) : -1
+  const nowAt = !hasTimed ? -1 : nowIndex === -1 ? dayItems.length : nowIndex
+  const nowRow = (
+    <div key="jetzt" className="timeline-now grid grid-cols-[46px_26px_minmax(0,1fr)] items-center" aria-label={`Jetzt, ${nowTime}`}>
+      <div className="text-right text-xs font-extrabold tabular-nums">{nowTime}</div>
+      <div>
+        <span className="timeline-dot" />
+      </div>
+      <div className="flex items-center gap-2">
+        <span className="serif text-lg leading-none">jetzt</span>
+        <span className="timeline-now-line flex-1" />
+      </div>
+    </div>
+  )
 
   // --- Als Nächstes ---
   const upcoming = entries
@@ -134,7 +153,7 @@ export function HomeView({
           <div className="flex items-center justify-between gap-2">
             <span className="tag-label">Schnitt</span>
             {delta !== null && Math.abs(delta) >= 0.01 && (
-              <span className={`shrink-0 whitespace-nowrap rounded-(--r-chip) px-2 py-0.5 text-xs font-bold ${delta > 0 ? 'grade-good' : 'grade-bad'} ${neon ? 'font-mono' : ''}`}>
+              <span className={`shrink-0 whitespace-nowrap rounded-(--r-chip) px-2 py-0.5 text-xs font-bold ${delta > 0 ? 'grade-good' : 'grade-bad'}`}>
                 {delta > 0 ? '▲' : '▼'} {Math.abs(delta).toFixed(2)}
               </span>
             )}
@@ -156,7 +175,7 @@ export function HomeView({
           )}
         </Tile>
 
-        <StudyWeekTile weekBlocks={weekBlocks} onOpenBlock={onOpenBlock} />
+        <StudyWeekTile weekBlocks={weekBlocks} />
 
         {/* ---------- Noch diese Woche ---------- */}
         <Tile i={4} className="tile tone-3 col-span-2 flex flex-col md:col-span-3 lg:col-span-4" onClick={() => onGo('liste')} label="Noch diese Woche">
@@ -167,7 +186,7 @@ export function HomeView({
               { n: ahead.tasks, label: ahead.tasks === 1 ? 'Aufgabe' : 'Aufgaben', color: 'text-(--accent-2)' },
               { n: overdue.length, label: 'Überfällig', color: overdue.length > 0 ? 'text-red-600 dark:text-red-400' : '' },
             ].map((s, i) => (
-              <div key={s.label} className={`flex flex-col justify-end px-4 pt-3 pb-4 md:px-5 md:pb-5 ${neon && i ? 'border-l border-(--line)' : ''}`}>
+              <div key={s.label} className="flex flex-col justify-end px-4 pt-3 pb-4 md:px-5 md:pb-5">
                 <span className={`num text-4xl md:text-5xl ${s.n > 0 ? s.color : ''}`}><CountUp value={s.n} delay={260 + i * 60} /></span>
                 <span className="muted mt-1 text-sm font-semibold">{s.label}</span>
               </div>
@@ -198,20 +217,30 @@ export function HomeView({
             ))}
             {dayItems.length === 0 && todayPeriods.length === 0 && (
               <div className="tile-2 p-6 text-center">
-                <div className="section-title">Frei!</div>
+                <div className="serif text-4xl">Frei!</div>
                 <p className="muted mt-1 text-sm">Heute steht nichts an.</p>
               </div>
             )}
-            {dayItems.map((it) => (
-              <div key={it.key} className="grid grid-cols-[52px_minmax(0,1fr)] gap-2.5">
-                <div className="pt-3.5 text-right">
-                  <div className={`text-sm font-bold ${neon ? 'font-mono' : ''}`}>{it.time}</div>
-                  {it.sub && <div className="muted text-[11px] font-semibold">{it.sub}</div>}
-                </div>
-                {it.node}
-              </div>
-            ))}
           </div>
+          {/* Zeitstrahl: Uhrzeit · Punkt in der Fachfarbe · Karte. Linie und „jetzt“ siehe .timeline in sunset.css */}
+          {dayItems.length > 0 && (
+            <div className={`timeline space-y-2.5 ${todayPeriods.length ? 'mt-2.5' : ''}`}>
+              {dayItems.flatMap((it, i) => [
+                i === nowAt && nowRow,
+                <div key={it.key} className="grid grid-cols-[46px_26px_minmax(0,1fr)]">
+                  <div className="pt-3.5 text-right">
+                    <div className="text-sm font-bold tabular-nums">{it.time}</div>
+                    {it.sub && <div className="muted text-[11px] leading-tight font-semibold">{it.sub}</div>}
+                  </div>
+                  <div>
+                    <span className={`timeline-dot ${it.done ? 'is-done' : ''}`} style={{ '--dot': it.color } as CSSProperties} />
+                  </div>
+                  {it.node}
+                </div>,
+              ])}
+              {nowAt === dayItems.length && nowRow}
+            </div>
+          )}
         </Tile>
 
         {/* ---------- Als Nächstes ---------- */}
@@ -241,15 +270,20 @@ export function HomeView({
               </span>
             </button>
           )}
-          <div className={`tile overflow-hidden ${neon ? '' : 'divide-y divide-(--line)'}`}>
+          <div className="tile divide-y divide-(--line) overflow-hidden">
             {upcoming.length === 0 && <p className="muted p-5 text-center text-sm">Nichts geplant. Tippe auf „+“.</p>}
             {upcoming.map((e) => {
               const days = daysBetween(today, e.date)
+              const c = colorOf(e)
               return (
-                <button key={e.id} className={`flex min-h-16 w-full items-center gap-3 px-4 py-2.5 text-left ${neon ? 'border-b border-(--line) last:border-b-0' : ''}`} onClick={() => onOpenEntry(e.id)}>
+                <button key={e.id} className="flex min-h-16 w-full items-center gap-3 px-4 py-2.5 text-left" onClick={() => onOpenEntry(e.id)}>
+                  {/* Symbol-Kachel in der Fachfarbe: leicht gewölbt, mit farbigem Schatten */}
                   <span
                     className="grid h-10 w-10 shrink-0 place-items-center rounded-(--r-ctl) text-white"
-                    style={{ background: neon ? 'transparent' : colorOf(e), color: neon ? colorOf(e) : undefined, border: neon ? `1.5px solid ${colorOf(e)}` : undefined }}
+                    style={{
+                      background: `linear-gradient(150deg, color-mix(in srgb, ${c} 78%, #fff) 0%, ${c} 55%, color-mix(in srgb, ${c} 82%, #000) 100%)`,
+                      boxShadow: `0 6px 14px -6px ${c}, inset 0 1px 0 rgb(255 255 255 / 0.35)`,
+                    }}
                   >
                     <Icon name={CATEGORY_ICON[e.category]} className="h-5 w-5" strokeWidth={2.3} />
                   </span>
@@ -262,9 +296,9 @@ export function HomeView({
                     </span>
                   </span>
                   <span
-                    className={`shrink-0 rounded-(--r-chip) px-2.5 py-1 text-xs font-bold ${days <= 2 ? 'grade-bad' : 'bg-(--surface-2)'} ${neon ? 'font-mono' : ''}`}
+                    className={`shrink-0 rounded-(--r-chip) px-2.5 py-1 text-xs font-bold ${days <= 2 ? 'grade-bad' : 'bg-(--surface-2)'}`}
                   >
-                    {neon ? `T–${days}d` : countdown(today, e.date)}
+                    {countdown(today, e.date)}
                   </span>
                 </button>
               )

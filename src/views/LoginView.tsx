@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react'
+import { useState, type CSSProperties, type FormEvent } from 'react'
 import { useAuth } from '../data/AuthProvider'
 import { Icon } from '../components/Icon'
 import { friendlyError } from '../lib/supabase'
@@ -34,12 +34,18 @@ export function LoginView() {
 
   return (
     <div className="app-root items-center justify-center overflow-y-auto p-4">
-      <form onSubmit={handleSubmit} className="tile w-full max-w-sm space-y-4 p-6">
-        <div className="text-center">
-          <div className="nav-plus mx-auto grid h-16 w-16 place-items-center"><Icon name="calendar" className="h-8 w-8" /></div>
-          <h1 className="display dot mt-3 text-4xl">Kalender</h1>
-          <p className="text-sm text-slate-500">{mode === 'login' ? 'Bitte anmelden' : 'Neues Konto erstellen'}</p>
+      <form onSubmit={handleSubmit} className="tile w-full max-w-sm overflow-hidden">
+        {/* Kopf: kleine Abendsonne mit Strahlen (gleiche Gestaltung wie die grosse Kachel in "Heute") */}
+        <div
+          className="tile-hero hero-sun m-1.5 min-h-[168px] rounded-[calc(var(--r-tile)-6px)]! p-5"
+          style={{ '--sun-x': 'calc(100% - 62px)', '--sun-y': '58px', '--sun-r': '34px', '--sun-opacity': 0.92 } as CSSProperties}
+        >
+          <Icon name="calendar" className="h-7 w-7 opacity-90" strokeWidth={2.2} />
+          <h1 className="display mt-6 text-[40px]">Kalender</h1>
+          <p className="serif mt-1 text-xl leading-tight opacity-95">Tests, Aufgaben und Lernzeiten im Blick.</p>
         </div>
+        <div className="space-y-4 p-6 pt-4">
+        <p className="eyebrow">{mode === 'login' ? 'Bitte anmelden' : 'Neues Konto erstellen'}</p>
         <div>
           <label className="label" htmlFor="email">E-Mail</label>
           <input id="email" type="email" autoComplete="email" required className="input" value={email} onChange={(e) => setEmail(e.target.value)} />
@@ -82,6 +88,7 @@ export function LoginView() {
         >
           {mode === 'login' ? 'Noch kein Konto? Konto erstellen' : 'Schon ein Konto? Anmelden'}
         </button>
+        </div>
       </form>
     </div>
   )
