@@ -100,6 +100,8 @@
   --sun-elev: 1;
   --dusk-a: calc((1 - var(--sun-elev)) * 0.42); /* Dämmerung oben, je tiefer die Sonne */
   --star-a: calc((0.5 - var(--sun-elev)) * 1.9); /* Sterne erst, wenn die Sonne tief steht */
+  --day-a: 0; /* warmes Tageslicht von oben links (nur .hero-sun) */
+  --hz-a: 0; /* Abendglühen am Horizont (nur .hero-sun) */
   /* Schnitte in der unteren Hälfte der Sonne (Maske) */
   --sun-cuts: linear-gradient(#000 0 56%, transparent 56% 60%, #000 60% 69%, transparent 69% 74.5%, #000 74.5% 82%, transparent 82% 89%, #000 89%);
   text-shadow: 0 1px 2px rgb(70 0 30 / 0.22);
@@ -112,6 +114,8 @@
     radial-gradient(1.3px 1.3px at 69% 24%, rgb(255 255 255 / var(--star-a)), transparent),
     radial-gradient(1px 1px at 56% 17%, rgb(255 255 255 / var(--star-a)), transparent),
     linear-gradient(180deg, rgb(40 6 64 / var(--dusk-a)) 0%, transparent 75%),
+    linear-gradient(160deg, rgb(255 180 70 / var(--day-a)) 0%, transparent 58%),
+    radial-gradient(75% 55% at var(--sun-x) var(--horizon, 100%), rgb(255 140 70 / var(--hz-a)), transparent 72%),
     radial-gradient(circle at var(--sun-x) var(--sun-y), rgb(255 214 150 / 0.5) 0, rgb(255 170 110 / 0.22) 90px, transparent 210px),
     radial-gradient(90% 70% at 70% 120%, rgb(255 170 90 / 0.35), transparent 70%),
     var(--hero);
@@ -176,6 +180,13 @@
   --sun-x: calc(100% - 150px);
   --sun-y: calc(var(--horizon) - var(--sun-r) * (var(--sun-elev) * 1.95 - 0.7));
   --sun-opacity: 0.92;
+  /* Schattierung folgt der Sonne: hoch = warmes Tageslicht, tief = Glühen am Horizont */
+  --day-a: calc(var(--sun-elev) * 0.32);
+  --hz-a: calc((1 - var(--sun-elev)) * 0.55);
+}
+/* Strahlen werden schwächer, je tiefer die Sonne steht */
+.hero-sun::before {
+  opacity: calc(0.4 + var(--sun-elev) * 0.6);
 }
 /* Unter dem Horizont verschwindet die Sonne: zweite Maske, mit den Schnitten verschnitten */
 .hero-sun::after {
