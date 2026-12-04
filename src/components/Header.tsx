@@ -7,8 +7,8 @@ import { formatWeekRange, formatWeekday, isoWeek, parseDateKey, todayKey } from 
 import { useData } from '../data/DataProvider'
 import { pickSemester, semesterLabel, semesterOf } from '../lib/grades'
 import { hasPeriod, isCalendarView, type CalendarView, type Route } from '../lib/router'
-import type { Sky } from '../lib/theme'
-import { Icon, type IconName } from './Icon'
+import { SKY_ICON } from '../lib/theme'
+import { Icon } from './Icon'
 import { useMediaQuery } from './useMediaQuery'
 import { useClock } from './useClock'
 import { useTheme } from './ThemeProvider'
@@ -32,9 +32,6 @@ function greeting(h: number): string {
 
 const monthName = (key: string) => parseDateKey(key).toLocaleDateString('de-CH', { month: 'long' })
 const longDay = (key: string) => parseDateKey(key).toLocaleDateString('de-CH', { day: 'numeric', month: 'long' })
-
-/** Symbol zur Begrüssung: Sonnenaufgang, Sonne, Sonnenuntergang oder Mond */
-const SKY_ICON: Record<Sky, IconName> = { morning: 'sunrise', day: 'sun', evening: 'sunset', night: 'moon' }
 
 /** Eyebrow und Titel je nach Ansicht. greeting: Begrüssung in kursiver Serifenschrift vor der Eyebrow (nur "Heute"). */
 function heading(route: Route, email: string, compact: boolean, hour: number, semester: string): { eyebrow: string; title: string; greeting?: string } {

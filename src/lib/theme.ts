@@ -6,6 +6,7 @@
 //   class="dark"                               → Dunkelmodus (Tailwind-Variante "dark:")
 //   data-sky="morning|day|evening|night"       → Himmel im Hintergrund folgt der Tageszeit (styles/sky.css)
 
+import type { IconName } from '../components/Icon'
 import { loadPref, removePref, savePref } from './cache'
 
 export type ThemeMode = 'auto' | 'light' | 'dark'
@@ -27,6 +28,9 @@ export function skyOf(hour: number): Sky {
   if (hour >= 17 && hour < 21) return 'evening'
   return 'night'
 }
+
+/** Symbol je Tageszeit: Sonnenaufgang, Sonne, Sonnenuntergang, Mond (Begrüssung, Uhr in der Seitenleiste) */
+export const SKY_ICON: Record<Sky, IconName> = { morning: 'sunrise', day: 'sun', evening: 'sunset', night: 'moon' }
 
 /** Hintergrundfarbe hell und dunkel – für die Statusleiste von iOS (meta theme-color). */
 const STATUS_BAR = { light: '#fff4ea', dark: '#130910' }

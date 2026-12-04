@@ -12,6 +12,7 @@ import { blockEndTime, addDays, countdown, daysBetween, formatDate, formatTime, 
 import { gradesInSemester, overallAverage, semesterOf } from '../lib/grades'
 import { overallTrend, trendDelta } from '../lib/gradeStats'
 import { compareEntries, entryCovers, entryEnd } from '../lib/grouping'
+import { goldenLabel, goldenState } from '../lib/golden'
 import { overdueEntries, testsAwaitingGrade } from '../lib/overdue'
 import { PERIOD_KINDS, comparePeriods, periodCovers } from '../lib/periods'
 import { weekOutlook } from '../lib/week'
@@ -28,6 +29,7 @@ import { StudyWeekTile } from '../components/home/StudyWeekTile'
 import { Tile } from '../components/home/Tile'
 
 export const CATEGORY_ICON: Record<Category, IconName> = { test: 'doc', aufgabe: 'check', event: 'sparkle', sonstiges: 'flag' }
+const WEEKDAY_LETTERS = ['M', 'D', 'M', 'D', 'F', 'S', 'S']
 
 export function HomeView({
   entries,
@@ -77,7 +79,7 @@ export function HomeView({
 
   // --- Dein Tag: Zeiträume, Einträge und Lernzeiten nach Uhrzeit ---
   const todayPeriods = periods.filter((p) => periodCovers(p, today)).sort(comparePeriods)
-  type DayItem = { key: string; sort: string; time: string; sub: string; color: string; done: boolean; node: ReactNode }
+  type DayItem = { key: string; sort: string; time: string; sub: string; color: string; done: boolean; golden?: boolean; node: ReactNode }
   const dayItems: DayItem[] = [
     ...entries
       .filter((e) => entryCovers(e, today))
@@ -94,25 +96,36 @@ export function HomeView({
       .filter((b) => isoToLocal(b.starts_at).date === today && entryById.has(b.entry_id))
       .map((b) => {
         const entry = entryById.get(b.entry_id)!
+        const golden = goldenState(b, clock) // kurz davor oder während: leuchtet warm ("Golden Hour")
         return {
           key: b.id,
           sort: isoToLocal(b.starts_at).time,
           color: colorOf(entry),
           done: b.done,
+          golden: golden !== null,
           time: isoToLocal(b.starts_at).time,
           sub: `bis ${blockEndTime(b.starts_at, b.ends_at)}`,
           node: (
             <button
-              className={`study-stripes flex min-h-16 w-full items-center gap-3 rounded-[calc(var(--r-tile)-8px)] border-[1.5px] border-dashed px-3.5 py-2.5 text-left ${b.done ? 'opacity-55' : ''}`}
+              className={`study-stripes flex min-h-16 w-full items-center gap-3 rounded-[calc(var(--r-tile)-8px)] border-[1.5px] border-dashed px-3.5 py-2.5 text-left ${b.done ? 'opacity-55' : ''} ${golden ? 'golden-hour' : ''}`}
               style={{ ['--c' as string]: colorOf(entry), borderColor: colorOf(entry) }}
               onClick={() => onOpenBlock(b.id)}
             >
               <Icon name="book" className="h-5 w-5 shrink-0" />
               <span className="min-w-0 flex-1">
                 <span className={`block truncate font-bold ${b.done ? 'line-through' : ''}`}>{blockTerms(entry.category).prefix}: {entry.title}</span>
-                <span className="muted block text-[13px]">{b.done ? 'erledigt' : b.ends_at < nowIso ? 'vorbei – abhaken?' : blockTerms(entry.category).one}</span>
+                <span className={`block text-[13px] ${golden ? 'golden-text font-bold' : 'muted'}`}>
+                  {b.done
+                    ? 'erledigt'
+                    : golden
+                      ? `Golden Hour · ${golden.state === 'running' ? 'läuft gerade' : `beginnt ${goldenLabel(golden)}`}`
+                      : b.ends_at < nowIso
+                        ? 'vorbei – abhaken?'
+                        : blockTerms(entry.category).one}
+                </span>
               </span>
               {b.done && <Icon name="check" className="h-5 w-5 text-green-600" strokeWidth={3} />}
+              {golden && <Icon name="sun" className="golden-sun h-6 w-6 shrink-0" strokeWidth={2.2} />}
             </button>
           ),
         }
@@ -175,11 +188,24 @@ export function HomeView({
           )}
         </Tile>
 
-        <StudyWeekTile weekBlocks={weekBlocks} />
+        <StudyWeekTile weekBlocks={weekBlocks} onOpenBlock={onOpenBlock} />
 
         {/* ---------- Noch diese Woche ---------- */}
         <Tile i={4} className="tile tone-3 col-span-2 flex flex-col md:col-span-3 lg:col-span-4" onClick={() => onGo('liste')} label="Noch diese Woche">
           <span className="tag-label px-4 pt-4 md:px-5 md:pt-5">Noch diese Woche</span>
+          {/* Die Woche als Streifen: vergangene Tage blass, heute als kleine Sonne, Punkt = offener Test bzw. Aufgabe */}
+          <div className="week-strip mx-4 mt-3 md:mx-5" aria-hidden>
+            {week.map((d, i) => {
+              const open = entries.filter((e) => !e.done && (e.category === 'test' || e.category === 'aufgabe') && entryCovers(e, d))
+              const kind = open.some((e) => e.category === 'test') ? 'test' : open.length ? 'task' : ''
+              return (
+                <span key={d} className={`week-day ${d < today ? 'past' : d === today ? 'today' : ''}`}>
+                  {WEEKDAY_LETTERS[i]}
+                  <span className={`week-dot ${kind}`} />
+                </span>
+              )
+            })}
+          </div>
           <div className="mt-auto grid grid-cols-3">
             {[
               { n: ahead.tests, label: ahead.tests === 1 ? 'Test' : 'Tests', color: 'text-(--accent-text)' },
@@ -233,7 +259,7 @@ export function HomeView({
                     {it.sub && <div className="muted text-[11px] leading-tight font-semibold">{it.sub}</div>}
                   </div>
                   <div>
-                    <span className={`timeline-dot ${it.done ? 'is-done' : ''}`} style={{ '--dot': it.color } as CSSProperties} />
+                    <span className={`timeline-dot ${it.done ? 'is-done' : ''} ${it.golden ? 'is-golden' : ''}`} style={{ '--dot': it.color } as CSSProperties} />
                   </div>
                   {it.node}
                 </div>,

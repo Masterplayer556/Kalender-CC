@@ -149,13 +149,10 @@ export function TodayPanel({
               <div className="text-xs text-slate-500">Nächster Test · {countdown(today, nextTest.date)}</div>
               <div className="truncate font-medium"><InlineIcon name="doc" style={{ color: colorOf(nextTest) }} />{nextTest.title}</div>
               {nextTestBlocks.length > 0 && (
-                <div className="mt-1 flex items-center gap-2 text-xs text-slate-500">
-                  {/* Fortschrittsbalken: erledigte Lernzeiten */}
-                  <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-slate-200 dark:bg-slate-700">
-                    <div
-                      className="h-full rounded-full bg-green-500 transition-[width] duration-500"
-                      style={{ width: `${(nextTestBlocks.filter((b) => b.done).length / nextTestBlocks.length) * 100}%` }}
-                    />
+                <div className="mt-1.5 flex items-center gap-3 text-xs text-slate-500">
+                  {/* Fortschritt: erledigte Lernzeiten, mit kleiner Sonne am Ende */}
+                  <div className="sun-track sm flex-1">
+                    <span style={{ width: `${Math.max(4, (nextTestBlocks.filter((b) => b.done).length / nextTestBlocks.length) * 100)}%` }} />
                   </div>
                   {nextTestBlocks.filter((b) => b.done).length}/{nextTestBlocks.length} gelernt
                 </div>

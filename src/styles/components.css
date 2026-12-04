@@ -372,11 +372,11 @@
   }
 }
 
-/* ---------- Heatmap (Belastung pro Tag): von Gold über Rose zum vollen Sonnenuntergang ---------- */
+/* ---------- Heatmap (Belastung pro Tag): Gold → Rose → Violett → voller Sonnenuntergang ---------- */
 :root {
   --heat-0: #fff6ef;
-  --heat-1: rgb(251 146 60 / 0.24);
-  --heat-2: rgb(225 29 72 / 0.42);
+  --heat-1: linear-gradient(150deg, #ffe7b8, #ffd3b8);
+  --heat-2: linear-gradient(150deg, rgb(251 113 133 / 0.55), rgb(217 70 239 / 0.38));
   --heat-3: var(--hero);
   --heat-fg-2: var(--ink);
   --heat-fg-3: #fff;
@@ -384,8 +384,8 @@
 }
 :root.dark {
   --heat-0: rgb(255 241 230 / 0.04);
-  --heat-1: rgb(249 115 22 / 0.24);
-  --heat-2: rgb(225 29 72 / 0.5);
+  --heat-1: linear-gradient(150deg, rgb(251 176 60 / 0.3), rgb(251 113 133 / 0.18));
+  --heat-2: linear-gradient(150deg, rgb(244 63 94 / 0.55), rgb(168 85 247 / 0.45));
   --heat-fg-2: #fff;
 }
 @layer components {

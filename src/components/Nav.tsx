@@ -5,7 +5,15 @@
 // ums „+“) stehen in styles/sunset.css und styles/shared.css.
 
 import type { Section } from '../lib/router'
+import { SKY_ICON } from '../lib/theme'
 import { Icon, type IconName } from './Icon'
+import { useClock } from './useClock'
+import { useTheme } from './ThemeProvider'
+
+const hhmm = (ms: number) => {
+  const d = new Date(ms)
+  return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`
+}
 
 const ITEMS: { section: Section; label: string; icon: IconName }[] = [
   { section: 'heute', label: 'Heute', icon: 'sun' },
@@ -36,6 +44,8 @@ function Item({ item, active, onClick, rail }: { item: (typeof ITEMS)[number]; a
 }
 
 export function SideRail({ section, onSection, onAdd, addLabel, canAdd }: NavProps) {
+  const { sky } = useTheme()
+  const time = useClock(hhmm)
   return (
     <nav aria-label="Bereiche" className="nav-bar nav-rail my-3 ml-3 flex w-[88px] shrink-0 flex-col items-center gap-2 py-4">
       <button
@@ -50,6 +60,11 @@ export function SideRail({ section, onSection, onAdd, addLabel, canAdd }: NavPro
       {ITEMS.map((item) => (
         <Item key={item.section} item={item} rail active={section === item.section} onClick={() => onSection(item.section)} />
       ))}
+      {/* Unten: kleine Uhr mit Sonne bzw. Mond je nach Tageszeit */}
+      <div className="rail-clock mt-auto" aria-hidden>
+        <Icon name={SKY_ICON[sky]} className="h-5 w-5" strokeWidth={2} />
+        <span>{time}</span>
+      </div>
     </nav>
   )
 }

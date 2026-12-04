@@ -1,20 +1,30 @@
 // Kachel "Lernwoche": gelernte und geplante Stunden dieser Woche, Ring und ein Balken pro Fach.
+// Golden Hour: Beginnt bald eine Lernzeit (oder läuft sie), leuchtet die Kachel warm und sagt, welche.
 
 import { useData } from '../../data/DataProvider'
-import { entryColor } from '../../lib/categories'
+import { blockTerms, entryColor } from '../../lib/categories'
+import { goldenLabel, nextGolden } from '../../lib/golden'
 import { blockMinutes, formatDuration, hours, studyWeek } from '../../lib/week'
 import type { StudyBlock } from '../../types'
 import { CountUp } from '../CountUp'
+import { Icon } from '../Icon'
+import { useClock } from '../useClock'
 import { Tile } from './Tile'
 
 /** weekBlocks: Lernzeiten dieser Woche (nur solche mit Eintrag), nach Beginn sortiert */
-export function StudyWeekTile({ weekBlocks }: { weekBlocks: StudyBlock[] }) {
+export function StudyWeekTile({ weekBlocks, onOpenBlock }: { weekBlocks: StudyBlock[]; onOpenBlock: (id: string) => void }) {
   const { entryById, subjectById } = useData()
   const colorOf = (b: StudyBlock) => entryColor(entryById.get(b.entry_id)!, subjectById)
   // Lernzeit in Minuten (eine IVE-Lektion zählt weniger als ein ganzer Abend), gesamt und pro Fach
   const study = studyWeek(weekBlocks, (b) => entryById.get(b.entry_id)?.subject_id ?? null)
+  const golden = nextGolden(weekBlocks, useClock())
+  const goldenEntry = golden && entryById.get(golden.block.entry_id)
   return (
-    <Tile i={3} className="tile tone-2 col-span-2 flex flex-col gap-3 p-4 md:col-span-3 md:p-5 lg:col-span-4" label="Lernzeiten diese Woche">
+    <Tile
+      i={3}
+      className={`tile tone-2 col-span-2 flex flex-col gap-3 p-4 md:col-span-3 md:p-5 lg:col-span-4 ${golden ? 'is-golden' : ''}`}
+      label="Lernzeiten diese Woche"
+    >
       <div className="flex items-center gap-4">
         <WeekRing blocks={weekBlocks} colorOf={colorOf} />
         <div className="min-w-0">
@@ -57,6 +67,16 @@ export function StudyWeekTile({ weekBlocks }: { weekBlocks: StudyBlock[] }) {
             )
           })}
         </ul>
+      )}
+      {golden && goldenEntry && (
+        <button className="golden-note" onClick={() => onOpenBlock(golden.block.id)}>
+          <Icon name="sun" className="golden-sun h-5 w-5 shrink-0" strokeWidth={2.2} />
+          <span className="min-w-0 flex-1 truncate">
+            <span className="serif mr-1.5 text-[17px] font-normal">Golden Hour</span>
+            {blockTerms(goldenEntry.category).prefix}: {goldenEntry.title}
+          </span>
+          <span className="shrink-0 tabular-nums">{goldenLabel(golden.golden)}</span>
+        </button>
       )}
     </Tile>
   )

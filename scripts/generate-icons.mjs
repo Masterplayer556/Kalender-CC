@@ -6,8 +6,9 @@
 // sowohl das SVG als auch die PNGs (eigener kleiner Rasterizer mit Supersampling), damit beide
 // gleich aussehen. Farben ändern: PALETTE anpassen.
 //
-// Stil: Sunset-Theme der App – Verlauf Orange → Rose → Magenta, eine tief stehende Sonne,
-// ein leicht schräges Kalenderblatt mit Pflaumen-Kopf und ein "erledigter" Tag mit Häkchen.
+// Stil: Sunset-Design der App – Verlauf Orange → Rose → Magenta, eine tief stehende Sonne mit Strahlen
+// und Schnitten (wie in der App über dem Horizont), ein leicht schräges Kalenderblatt mit Pflaumen-Kopf
+// und ein "erledigter" Tag mit Häkchen.
 
 import { deflateSync } from 'node:zlib'
 import { writeFileSync } from 'node:fs'
@@ -39,10 +40,21 @@ const ROWS = [53, 63.5, 74]
 const DONE = { x: COLS[2], y: ROWS[1] } // hervorgehobener Tag mit Häkchen
 const TODAY = { x: COLS[0], y: ROWS[2] } // dezent markierter Tag
 
+const SUN = { cx: 76, cy: 21, r: 13.5 }
+
 const SHAPES = [
-  // Sonne: weicher Schein + Scheibe, steht hinter dem Blatt
-  { shape: 'circle', cx: 75, cy: 23, r: 36, fill: { type: 'radial', cx: 75, cy: 23, r: 36, stops: [[0, PALETTE.sun, 0.9], [0.35, PALETTE.peach, 0.45], [1, PALETTE.peach, 0]] } },
-  { shape: 'circle', cx: 75, cy: 23, r: 11.5, fill: { type: 'linear', x1: 75, y1: 11.5, x2: 75, y2: 34.5, stops: [[0, '#fffbeb'], [0.5, PALETTE.sun], [1, '#fdba74']] } },
+  // Sonne: weicher Schein, Strahlen nach oben und Scheibe mit zwei Schnitten; steht hinter dem Blatt
+  { shape: 'circle', cx: SUN.cx, cy: SUN.cy, r: 38, fill: { type: 'radial', cx: SUN.cx, cy: SUN.cy, r: 38, stops: [[0, PALETTE.sun, 0.9], [0.35, PALETTE.peach, 0.45], [1, PALETTE.peach, 0]] } },
+  ...[-168, -146, -124, -102, -80, -58, -36, -14].map((deg) => {
+    const a = (deg * Math.PI) / 180
+    const p = (r) => [SUN.cx + Math.cos(a) * r, SUN.cy + Math.sin(a) * r]
+    return { shape: 'polyline', points: [p(SUN.r + 3.5), p(SUN.r + 9)], width: 1.8, fill: '#fff7ed', opacity: 0.55 }
+  }),
+  {
+    shape: 'circle', cx: SUN.cx, cy: SUN.cy, r: SUN.r,
+    cuts: [[SUN.cy - 1.2, SUN.cy + 0.3], [SUN.cy + 2.6, SUN.cy + 4.6]],
+    fill: { type: 'linear', x1: SUN.cx, y1: SUN.cy - SUN.r, x2: SUN.cx, y2: SUN.cy + SUN.r, stops: [[0, '#fffbeb'], [0.5, PALETTE.sun], [1, '#fdba74']] },
+  },
 
   // Hinteres Blatt (Tiefe), leicht gedreht
   { shape: 'rect', ...CARD, rot: 9, fill: '#ffffff', opacity: 0.25 },
@@ -168,6 +180,8 @@ function colorAt(u, v, scale, aa) {
     if (s.soft) cover = 1 - smoothstep(-s.soft, s.soft, d)
     else cover = clamp01(0.5 - d / aa) // weiche Kante über ca. 1 Pixel
     if (s.clipBottom !== undefined && lv > s.clipBottom) cover *= clamp01(0.5 - (lv - s.clipBottom) / aa)
+    // Schnitte: waagrechte Streifen, in denen die Form fehlt (Sonne über dem Horizont)
+    for (const [a, b] of s.cuts ?? []) cover *= 1 - clamp01(0.5 + Math.min(lv - a, b - lv) / aa)
     if (cover <= 0) continue
     const p = paint(s.fill, lu, lv)
     const a = cover * p[3] * (s.opacity ?? 1)
@@ -259,6 +273,12 @@ function svg() {
       const cid = `c${id++}`
       defs.push(`<clipPath id="${cid}"><rect x="0" y="0" width="100" height="${n(s.clipBottom)}"/></clipPath>`)
       attrs.push(`clip-path="url(#${cid})"`)
+    }
+    if (s.cuts) {
+      const mid = `m${id++}`
+      const bands = s.cuts.map(([a, b]) => `<rect x="0" y="${n(a)}" width="100" height="${n(b - a)}" fill="#000"/>`).join('')
+      defs.push(`<mask id="${mid}" maskUnits="userSpaceOnUse" x="0" y="0" width="100" height="100"><rect width="100" height="100" fill="#fff"/>${bands}</mask>`)
+      attrs.push(`mask="url(#${mid})"`)
     }
     const fill = fillRef(s.fill)
     const a = attrs.length ? ' ' + attrs.join(' ') : ''

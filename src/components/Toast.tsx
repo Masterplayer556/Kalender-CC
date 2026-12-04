@@ -65,12 +65,12 @@ export function ToastProvider({ children }: { children: ReactNode }) {
         <div
           role="status"
           key={toast.id}
-          className="toast-in fixed bottom-[calc(env(safe-area-inset-bottom)+9rem)] left-1/2 z-40 md:bottom-[calc(env(safe-area-inset-bottom)+1.5rem)] flex w-[min(28rem,calc(100%-2rem))] -translate-x-1/2 items-center gap-3 rounded-2xl bg-slate-900 py-2 pr-2 pl-4 text-white shadow-xl dark:bg-slate-100 dark:text-slate-900"
+          className="toast toast-in fixed bottom-[calc(env(safe-area-inset-bottom)+9rem)] left-1/2 z-40 md:bottom-[calc(env(safe-area-inset-bottom)+1.5rem)] flex w-[min(28rem,calc(100%-2rem))] -translate-x-1/2 items-center gap-3 rounded-2xl py-2 pr-2 pl-6"
         >
           <span className="min-w-0 flex-1 text-sm">{toast.message}</span>
           {toast.action && (
             <button
-              className="btn min-h-10 px-3 font-semibold text-blue-300 dark:text-blue-700"
+              className="toast-action btn min-h-10 px-3 font-semibold"
               disabled={busy}
               onClick={runAction}
             >

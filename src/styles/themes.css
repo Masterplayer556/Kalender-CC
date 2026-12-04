@@ -226,4 +226,9 @@
   ::selection {
     background: rgb(251 113 133 / 0.3);
   }
+  /* Fokus mit der Tastatur: Ring in Rose (Felder haben ihren eigenen Ring) */
+  :focus-visible {
+    outline: 2.5px solid rgb(251 113 133 / 0.9);
+    outline-offset: 2px;
+  }
 }
