@@ -1,9 +1,10 @@
 // Kachel "Ferien": Countdown bis zu den nächsten Ferien mit Schultagen und Fortschritt seit den letzten.
 // Der Fortschritt ist ein Balken, an dessen Ende eine kleine Sonne zu den Ferien wandert (.sun-track).
-// Auf dem iPad (viel Platz) zusätzlich ein Countdown auf die Sekunde. Mit dem Uhr-Knopf wählt man,
-// welche Ferien die Kachel zählt und ab welchem Moment (z. B. Freitag 15:10 nach der letzten Lektion).
+// Auf dem iPad (viel Platz) zusätzlich ein Countdown auf die Sekunde; auf dem Handy öffnet Antippen ihn gross.
+// Einstellungen über die Symbole: Uhr = welche Ferien die Kachel zählt und ab welchem Moment (z. B. Freitag
+// 15:10 nach der letzten Lektion), Stift = Ferien bearbeiten.
 
-import { useEffect, useState } from 'react'
+import { useEffect, useState, type CSSProperties } from 'react'
 import { useData } from '../../data/DataProvider'
 import { daysBetween, formatDate, formatWeekday, weeksAndDays, type DateKey } from '../../lib/dates'
 import {
@@ -29,7 +30,7 @@ export function HolidayTile({ today, onOpenPeriod }: { today: DateKey; onOpenPer
   const { periods, periodsMissing, prefs } = useData()
   const pref = asCountdownPref(prefs.holidayCountdown)
   const holiday = holidayStatus(periods, today, chosenFerien(periods, today, pref))
-  const [settingsOpen, setSettingsOpen] = useState(false)
+  const [dialog, setDialog] = useState<'countdown' | 'settings' | null>(null)
   const roomy = useMediaQuery('(min-width: 768px)')
   const lastFerien = periods
     .filter((p) => p.kind === 'ferien' && p.end_date < today)
@@ -40,32 +41,36 @@ export function HolidayTile({ today, onOpenPeriod }: { today: DateKey; onOpenPer
       ? daysBetween(lastFerien.end_date, today) / Math.max(1, daysBetween(lastFerien.end_date, holiday.period.start_date))
       : null
   const target = holiday?.state === 'upcoming' ? countdownTarget(holiday.period, pref) : null
+  const openPeriod = () => (holiday ? onOpenPeriod({ periodId: holiday.period.id }) : onOpenPeriod({}))
+  const canSet = !periodsMissing && upcomingFerien(periods, today).length > 0
+  const iconBtn = 'tone-ink pointer-events-auto -my-2 grid h-9 w-9 place-items-center rounded-full transition hover:bg-black/5 active:scale-90 md:h-10 md:w-10'
   return (
     <>
       <Tile i={1} className="tile tone-1 col-span-1 flex min-h-[170px] flex-col p-4 md:col-span-3 md:p-5 lg:col-span-4" label="Ferien">
-        {/* Die ganze Kachel öffnet die Ferien; der Uhr-Knopf liegt darüber (Knöpfe dürfen nicht ineinander stecken) */}
+        {/* Die ganze Kachel ist ein Knopf: auf dem Handy grosser Countdown, auf dem iPad (zeigt ihn schon) die Ferien.
+            Die Symbol-Knöpfe liegen darüber (Knöpfe dürfen nicht ineinander stecken). */}
         <button
           type="button"
           className="tile-cover absolute inset-0 rounded-[inherit]"
-          onClick={() => (holiday ? onOpenPeriod({ periodId: holiday.period.id }) : onOpenPeriod({}))}
-          aria-label={holiday ? `${holiday.period.name} öffnen` : 'Ferien eintragen'}
+          onClick={() => (!roomy && target ? setDialog('countdown') : openPeriod())}
+          aria-label={!roomy && target && holiday ? `Countdown bis ${holiday.period.name} öffnen` : holiday ? `${holiday.period.name} öffnen` : 'Ferien eintragen'}
         />
         <div className="pointer-events-none relative flex flex-1 flex-col">
           <div className="flex items-center justify-between gap-2">
             <span className="tag-label">Ferien</span>
-            <span className="flex items-center gap-1">
-              {!periodsMissing && upcomingFerien(periods, today).length > 0 && (
-                <button
-                  type="button"
-                  className="tone-ink pointer-events-auto -my-2 grid h-10 w-10 place-items-center rounded-full transition hover:bg-black/5 active:scale-90"
-                  onClick={() => setSettingsOpen(true)}
-                  aria-label="Countdown einstellen: Ferien und Uhrzeit wählen"
-                >
+            <span className="-mr-1.5 flex items-center md:mr-0 md:gap-1">
+              {canSet && (
+                <button type="button" className={iconBtn} onClick={() => setDialog('settings')} aria-label="Countdown einstellen: Ferien und Uhrzeit wählen">
                   <Icon name="clock" className="h-5 w-5" strokeWidth={2.2} />
                 </button>
               )}
-              {/* Sonne dreht sich ganz langsam, mitten in den Ringen der Kachel */}
-              <Icon name="sun" className="tone-ink h-6 w-6 animate-[spin_26s_linear_infinite]" />
+              {holiday && !roomy && (
+                <button type="button" className={iconBtn} onClick={openPeriod} aria-label={`${holiday.period.name} bearbeiten`}>
+                  <Icon name="pencil" className="h-5 w-5" strokeWidth={2.2} />
+                </button>
+              )}
+              {/* Sonne dreht sich ganz langsam, mitten in den Ringen der Kachel (auf dem Handy nur, wenn Platz ist) */}
+              {(roomy || !(canSet || holiday)) && <Icon name="sun" className="tone-ink h-6 w-6 animate-[spin_26s_linear_infinite]" />}
             </span>
           </div>
           {periodsMissing ? (
@@ -101,12 +106,28 @@ export function HolidayTile({ today, onOpenPeriod }: { today: DateKey; onOpenPer
         </div>
       </Tile>
       {/* ausserhalb der Kachel: deren Einblend-Animation (transform) würde den Dialog sonst einsperren */}
-      {settingsOpen && (
+      {dialog === 'countdown' && holiday?.state === 'upcoming' && target && (
+        <CountdownDialog
+          name={holiday.period.name}
+          at={target.at}
+          custom={target.custom}
+          daysUntil={holiday.daysUntil}
+          schoolDays={holiday.schoolDays}
+          progress={ferienProgress}
+          onSettings={canSet ? () => setDialog('settings') : undefined}
+          onEdit={() => {
+            setDialog(null)
+            openPeriod()
+          }}
+          onClose={() => setDialog(null)}
+        />
+      )}
+      {dialog === 'settings' && (
         <CountdownSettings
           today={today}
           pref={pref}
           current={holiday?.state === 'upcoming' ? holiday.period : null}
-          onClose={() => setSettingsOpen(false)}
+          onClose={() => setDialog(null)}
         />
       )}
     </>
@@ -137,14 +158,14 @@ function useSecondClock(): number {
 const pad = (n: number) => String(n).padStart(2, '0')
 
 /** Tage · Std · Min · Sek bis zum Ferienbeginn, darunter der Moment, ab dem gezählt wird. */
-function LiveCountdown({ at, custom }: { at: string; custom: boolean }) {
+function LiveCountdown({ at, custom, big = false }: { at: string; custom: boolean; big?: boolean }) {
   const left = localDateTimeMs(at) - useSecondClock()
   const [date, time] = at.split('T')
   const when = `${formatWeekday(date)} ${formatDate(date).slice(0, 6)}${custom ? ` · ${time}` : ''}`
   if (left <= 0) {
     return (
-      <div className="mt-5">
-        <div className="serif text-3xl leading-none">Es ist so weit!</div>
+      <div className={big ? '' : 'mt-5'}>
+        <div className={`serif leading-none ${big ? 'text-5xl' : 'text-3xl'}`}>Es ist so weit!</div>
         <div className="muted mt-1 text-sm font-semibold">Seit {when} – schöne Ferien</div>
       </div>
     )
@@ -157,19 +178,88 @@ function LiveCountdown({ at, custom }: { at: string; custom: boolean }) {
     { value: pad(r.seconds), label: 'Sek' },
   ]
   return (
-    <div className="mt-5">
-      <div className="grid grid-cols-4 gap-2" role="timer" aria-label={`Noch ${r.days} Tage, ${r.hours} Stunden und ${r.minutes} Minuten`}>
+    <div className={big ? '' : 'mt-5'}>
+      <div className={`grid gap-2 ${big ? 'grid-cols-2 sm:grid-cols-4' : 'grid-cols-4'}`} role="timer" aria-label={`Noch ${r.days} Tage, ${r.hours} Stunden und ${r.minutes} Minuten`}>
         {parts.map((p) => (
-          <div key={p.label} className="rounded-2xl bg-white/45 px-1 py-2.5 text-center dark:bg-white/10">
-            <div className="num text-3xl leading-none tabular-nums lg:text-[34px]">{p.value}</div>
+          <div key={p.label} className={`rounded-2xl bg-white/45 px-1 text-center dark:bg-white/10 ${big ? 'py-5 sm:py-4' : 'py-2.5'}`}>
+            <div className={`num leading-none tabular-nums ${big ? 'text-[64px] sm:text-[44px]' : 'text-3xl lg:text-[34px]'}`}>{p.value}</div>
             <div className="muted mt-1 text-[11px] font-bold tracking-wide uppercase">{p.label}</div>
           </div>
         ))}
       </div>
       <div className="muted mt-2 text-xs font-semibold">
-        {custom ? `Ferienbeginn ${when}` : `bis ${when}, 00:00 – Uhrzeit über den Uhr-Knopf festlegen`}
+        {custom ? `Ferienbeginn ${when}` : `bis ${when}, 00:00 – genaue Uhrzeit über das Uhr-Symbol`}
       </div>
     </div>
+  )
+}
+
+/** Handy: grosser Countdown nach dem Antippen der Kachel, mit Wegen zu den Einstellungen. */
+function CountdownDialog({
+  name,
+  at,
+  custom,
+  daysUntil,
+  schoolDays,
+  progress,
+  onSettings,
+  onEdit,
+  onClose,
+}: {
+  name: string
+  at: string
+  custom: boolean
+  daysUntil: number
+  schoolDays: number
+  progress: number | null
+  onSettings?: () => void
+  onEdit: () => void
+  onClose: () => void
+}) {
+  return (
+    <Modal
+      title={name}
+      eyebrow="Ferien-Countdown"
+      icon="sun"
+      onClose={onClose}
+      footer={
+        <>
+          {onSettings && (
+            <button type="button" className="btn-secondary flex items-center gap-1.5" onClick={onSettings}>
+              <Icon name="clock" className="h-4 w-4" strokeWidth={2.4} /> Einstellen
+            </button>
+          )}
+          <div className="flex-1" />
+          <button type="button" className="btn-secondary flex items-center gap-1.5" onClick={onEdit}>
+            <Icon name="pencil" className="h-4 w-4" strokeWidth={2.4} /> Ferien bearbeiten
+          </button>
+        </>
+      }
+    >
+      <div className="tone-1 rounded-3xl p-4" style={{ background: 'var(--tone-1-bg)' }}>
+        <LiveCountdown at={at} custom={custom} big />
+      </div>
+      <div className="mt-5 flex items-end gap-4">
+        <div className="num text-[72px] leading-[0.85]">{daysUntil}</div>
+        <div className="min-w-0 pb-1 leading-tight">
+          <div className="font-bold">
+            <span className="serif text-[1.3em] font-normal">{daysUntil === 1 ? 'Tag bis' : 'Tage bis'}</span> {name}
+          </div>
+          {weeksAndDays(daysUntil) && <div className="text-sm font-semibold opacity-85">= {weeksAndDays(daysUntil)}</div>}
+          <div className="muted text-sm">
+            noch {schoolDays} {schoolDays === 1 ? 'Schultag' : 'Schultage'}
+          </div>
+        </div>
+      </div>
+      {progress !== null && (
+        <div className="mt-5" style={{ '--tone': 'var(--tone-1)' } as CSSProperties}>
+          <div className="sun-track mr-2" role="img" aria-label={`${Math.round(progress * 100)} % der Zeit seit den letzten Ferien geschafft`}>
+            <span style={{ width: `${Math.min(100, Math.max(4, progress * 100))}%` }} />
+          </div>
+          <div className="muted mt-2 text-xs font-semibold">{Math.round(progress * 100)} % seit den letzten Ferien geschafft</div>
+        </div>
+      )}
+    </Modal>
   )
 }
 

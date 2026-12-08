@@ -5,8 +5,9 @@ import { useClock } from './useClock'
 import { useData } from '../data/DataProvider'
 import { Icon, InlineIcon } from './Icon'
 import { CATEGORIES, blockTerms, entryColor } from '../lib/categories'
-import { blockEndTime, countdown, formatDate, formatTime, formatWeekday, isoToLocal, todayKey, weeksAndDays } from '../lib/dates'
-import { compareEntries, entryCovers } from '../lib/grouping'
+import { addDays, blockEndTime, countdown, formatDate, formatTime, formatWeekday, isoToLocal, todayKey, weeksAndDays } from '../lib/dates'
+import { compareEntries, entryCovers, nextTestDay } from '../lib/grouping'
+import { asCountdownPref, chosenFerien } from '../lib/holidayCountdown'
 import { PERIOD_KINDS, holidayStatus } from '../lib/periods'
 import type { PeriodRequest } from './PeriodEditor'
 import type { Entry, StudyBlock } from '../types'
@@ -24,7 +25,7 @@ export function TodayPanel({
   onOpenBlock: (blockId: string) => void
   onOpenPeriod: (req: PeriodRequest) => void
 }) {
-  const { entryById, subjectById, blocksByEntry, periods, periodsMissing } = useData()
+  const { entryById, subjectById, blocksByEntry, periods, periodsMissing, prefs } = useData()
   const today = todayKey()
   const now = new Date(useClock()).toISOString() // aktualisiert sich jede Minute
   const colorOf = (e: Entry) => entryColor(e, subjectById)
@@ -33,10 +34,9 @@ export function TodayPanel({
   const todayBlocks = blocks
     .filter((b) => isoToLocal(b.starts_at).date === today && entryById.has(b.entry_id))
     .sort((a, b) => a.starts_at.localeCompare(b.starts_at))
-  // Nächster offener Test ab morgen (heutige stehen schon oben)
-  const nextTest = entries
-    .filter((e) => e.category === 'test' && e.date > today && !e.done)
-    .sort(compareEntries)[0]
+  // Nächste offene Tests ab morgen (heutige stehen schon oben) – bei mehreren am gleichen Tag alle
+  const nextTests = nextTestDay(entries, addDays(today, 1))
+  const nextTest = nextTests[0] as Entry | undefined
   const nextTestBlocks = nextTest ? (blocksByEntry.get(nextTest.id) ?? []) : []
   // Nächste Lernzeit nach heute, falls heute keine mehr kommt
   const nextBlock = todayBlocks.some((b) => b.ends_at > now)
@@ -46,7 +46,8 @@ export function TodayPanel({
         .sort((a, b) => a.starts_at.localeCompare(b.starts_at))[0]
 
   const nothingToday = todayEntries.length === 0 && todayBlocks.length === 0
-  const holiday = holidayStatus(periods, today)
+  // gleiche Ferien wie die Ferien-Kachel (dort lassen sich bestimmte Ferien wählen)
+  const holiday = holidayStatus(periods, today, chosenFerien(periods, today, asCountdownPref(prefs.holidayCountdown)))
 
   return (
     <section className="tile-2 space-y-3 p-4">
@@ -146,8 +147,13 @@ export function TodayPanel({
               className="rounded-xl bg-(--surface) p-2 text-left shadow-sm"
               onClick={() => onOpenEntry(nextTest.id)}
             >
-              <div className="text-xs text-slate-500">Nächster Test · {countdown(today, nextTest.date)}</div>
+              <div className="text-xs text-slate-500">
+                {nextTests.length > 1 ? `Nächste Tests (${nextTests.length})` : 'Nächster Test'} · {countdown(today, nextTest.date)}
+              </div>
               <div className="truncate font-medium"><InlineIcon name="doc" style={{ color: colorOf(nextTest) }} />{nextTest.title}</div>
+              {nextTests.slice(1).map((t) => (
+                <div key={t.id} className="truncate font-medium"><InlineIcon name="doc" style={{ color: colorOf(t) }} />{t.title}</div>
+              ))}
               {nextTestBlocks.length > 0 && (
                 <div className="mt-1.5 flex items-center gap-3 text-xs text-slate-500">
                   {/* Fortschritt: erledigte Lernzeiten, mit kleiner Sonne am Ende */}
