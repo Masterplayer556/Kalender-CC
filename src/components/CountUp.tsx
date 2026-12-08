@@ -1,7 +1,7 @@
 // Zahl, die beim Erscheinen von 0 hochzählt (z. B. "3 Tage bis …", Notenschnitt).
 // Bei "Bewegung reduzieren" steht sofort der Endwert da.
 
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { reducedMotion } from '../lib/motion'
 
 const DURATION_MS = 900
@@ -16,8 +16,8 @@ export function CountUp({
   delay = 0,
 }: {
   value: number
-  /** Zwischenwert → Text. Standard: ganze Zahl. Für den Schnitt z. B. (n) => n.toFixed(2) */
-  format?: (n: number) => string
+  /** Zwischenwert → Text (oder Markup). Standard: ganze Zahl. Für den Schnitt z. B. (n) => n.toFixed(2) */
+  format?: (n: number) => ReactNode
   /** Verzögerung in ms (passend zum versetzten Einblenden der Kacheln) */
   delay?: number
 }) {

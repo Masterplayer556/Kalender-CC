@@ -10,6 +10,7 @@
 
 import { hasPref, loadPref, removePref, savePref } from './cache'
 import type { Filters } from './filters'
+import type { HolidayCountdownPref } from './holidayCountdown'
 import { asTargets, type Targets } from './targets'
 
 export interface SyncedPrefs {
@@ -20,6 +21,7 @@ export interface SyncedPrefs {
   filters?: Filters // Filter nach Kategorie und Fach
   calendarView?: string // zuletzt benutzte Kalender-Ansicht (monat, woche …)
   gradeSemester?: string // gewähltes Semester im Noten-Tab, z. B. "2026-1", "alle" oder "aktuell"
+  holidayCountdown?: HolidayCountdownPref // Ferien-Kachel: gewählte Ferien und Beginn auf die Minute
 }
 export type PrefName = keyof SyncedPrefs
 
@@ -31,6 +33,7 @@ export const SYNCED_PREFS: PrefName[] = [
   'filters',
   'calendarView',
   'gradeSemester',
+  'holidayCountdown',
 ]
 
 const localKey = (userId: string, name: PrefName) => `${userId}:${name}`

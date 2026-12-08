@@ -70,6 +70,11 @@
   button.tile:hover:not(:disabled) {
     box-shadow: var(--tile-shadow-up);
   }
+  /* Kachel mit eigenem Knopf darin (z. B. Ferien): Die ganze Fläche ist ein Knopf darunter (.tile-cover) */
+  .tile:has(> .tile-cover:hover) {
+    transform: translateY(-2px);
+    box-shadow: var(--tile-shadow-up);
+  }
 }
 
 /* Lern-Fortschritt: Kästchen füllen sich nacheinander */
@@ -87,6 +92,10 @@
 .bar-grow {
   transform-origin: left center;
   animation: grow-x 900ms var(--ease-out-smooth) 200ms both;
+}
+/* Dezimalpunkt in fetten Zahlen: etwas Luft, sonst liest man "2.3" als "23" */
+.decimal-dot {
+  margin: 0 0.12em;
 }
 /* Haken erscheint mit kleinem Sprung */
 .check-pop {
