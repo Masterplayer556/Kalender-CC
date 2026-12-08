@@ -11,7 +11,7 @@ import { blockTerms, entryColor } from '../lib/categories'
 import { blockEndTime, addDays, countdown, daysBetween, formatDate, formatTime, formatWeekday, isoToLocal, todayKey, weekDays, type DateKey } from '../lib/dates'
 import { gradesInSemester, overallAverage, semesterOf } from '../lib/grades'
 import { overallTrend, trendDelta } from '../lib/gradeStats'
-import { compareEntries, entryCovers, entryEnd } from '../lib/grouping'
+import { compareEntries, entryCovers, entryEnd, nextTestDay } from '../lib/grouping'
 import { goldenLabel, goldenState } from '../lib/golden'
 import { overdueEntries, testsAwaitingGrade } from '../lib/overdue'
 import { PERIOD_KINDS, comparePeriods, periodCovers } from '../lib/periods'
@@ -55,8 +55,8 @@ export function HomeView({
   const nowTime = isoToLocal(nowIso).time // "09:41"
   const colorOf = (e: Entry) => entryColor(e, subjectById)
 
-  // --- Nächster Test ---
-  const nextTest = entries.filter((e) => e.category === 'test' && e.date >= today && !e.done).sort(compareEntries)[0]
+  // --- Nächster Test (bei mehreren am gleichen Tag alle) ---
+  const nextTests = nextTestDay(entries, today)
 
   // --- Schnitt (aktuelles Semester) ---
   // Gleiche Rechnung wie im Noten-Tab (lib/grades.ts), nur Fächer, die es noch gibt
@@ -157,7 +157,7 @@ export function HomeView({
   return (
     <div className="h-full overflow-y-auto">
       <div className="mx-auto grid max-w-6xl grid-cols-2 gap-3 px-4 pb-32 md:grid-cols-6 md:gap-4 md:px-6 md:pb-10 lg:grid-cols-12">
-        <NextTestTile nextTest={nextTest} today={today} onOpenEntry={onOpenEntry} />
+        <NextTestTile tests={nextTests} today={today} onOpenEntry={onOpenEntry} />
 
         <HolidayTile today={today} onOpenPeriod={onOpenPeriod} />
 

@@ -39,6 +39,15 @@ export function compareEntries(a: Entry, b: Entry): number {
 }
 
 /**
+ * Alle offenen Tests am nächsten Testtag (ab "from", inklusive), chronologisch.
+ * Stehen drei Tests am gleichen Tag an, kommen alle drei – nicht nur der erste.
+ */
+export function nextTestDay(entries: Entry[], from: DateKey): Entry[] {
+  const open = entries.filter((e) => e.category === 'test' && e.date >= from && !e.done).sort(compareEntries)
+  return open.filter((e) => e.date === open[0]?.date)
+}
+
+/**
  * Kommende Einträge (ab heute), chronologisch sortiert und gruppiert.
  * Mehrtägige, die schon begonnen haben und noch laufen, stehen unter "Heute".
  * Leere Gruppen werden weggelassen.

@@ -71,7 +71,8 @@
     box-shadow: var(--tile-shadow-up);
   }
   /* Kachel mit eigenem Knopf darin (z. B. Ferien): Die ganze Fläche ist ein Knopf darunter (.tile-cover) */
-  .tile:has(> .tile-cover:hover) {
+  .tile:has(> .tile-cover:hover),
+  .tile-hero:has(> .tile-cover:hover) {
     transform: translateY(-2px);
     box-shadow: var(--tile-shadow-up);
   }
