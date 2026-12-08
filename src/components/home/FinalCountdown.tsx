@@ -2,11 +2,13 @@
 // steigt, drehende Strahlen und glühende Ziffern, die bei jedem Wechsel von oben einfallen.
 // Je näher die Ferien, desto dramatischer (lib/holidayCountdown.ts countdownPhase): letzte Woche wärmer,
 // letzter Tag pulsierend, letzte 10 Sekunden eine riesige Zahl, bei 0 ein Funkenregen.
+// Oben rechts ein gelber, schräg pulsierender Spruch aus SPLASHES, der alle 7 Sekunden wechselt (im grossen
+// Fenster auch beim Antippen) – bis zur letzten Stunde, danach zählt nur noch die Zeit.
 // Aussehen: styles/sunset.css (.fc-…). Bei "Bewegung reduzieren" steht alles still.
 
 import { useEffect, useState, type CSSProperties } from 'react'
 import { formatDate, formatWeekday } from '../../lib/dates'
-import { PHASE_LINE, countdownPhase, localDateTimeMs, splitRemaining } from '../../lib/holidayCountdown'
+import { PHASE_LINE, SPLASHES, countdownPhase, localDateTimeMs, sameLine, splashIndex, splitRemaining } from '../../lib/holidayCountdown'
 
 /** Aktuelle Zeit, jede Sekunde neu – nur solange die App sichtbar ist. */
 export function useSecondClock(): number {
@@ -49,8 +51,15 @@ export function FinalCountdown({
   progress: number | null
   size: 'tile' | 'stage'
 }) {
-  const left = localDateTimeMs(at) - useSecondClock()
+  const now = useSecondClock()
+  const left = localDateTimeMs(at) - now
+  // Startpunkt der Sprüche: zufällig beim Öffnen; jedes Antippen springt einen weiter
+  const [seed, setSeed] = useState(() => Math.floor(Math.random() * SPLASHES.length))
+  const splash = splashIndex(now, seed)
   const phase = countdownPhase(left)
+  const showSplash = SPLASHES.length > 0 && (phase === 'far' || phase === 'week' || phase === 'day')
+  // Steht der Spruch schon oben, fällt die gleiche Zeile unten weg
+  const line = showSplash && sameLine(SPLASHES[splash], PHASE_LINE[phase]) ? null : PHASE_LINE[phase]
   const r = splitRemaining(left)
   const [date, time] = at.split('T')
   const when = `${formatWeekday(date)} ${formatDate(date).slice(0, 6)}${custom ? ` · ${time}` : ''}`
@@ -73,6 +82,16 @@ export function FinalCountdown({
       <span aria-hidden className="fc-horizon" />
 
       <div className="relative">
+        {showSplash &&
+          (stage ? (
+            <button type="button" className="fc-splash" onClick={() => setSeed((x) => x + 1)} aria-label={`Spruch: ${SPLASHES[splash]} – antippen für den nächsten`}>
+              <span key={splash}>{SPLASHES[splash]}</span>
+            </button>
+          ) : (
+            <span className="fc-splash" aria-hidden>
+              <span key={splash}>{SPLASHES[splash]}</span>
+            </span>
+          ))}
         <div className="fc-kicker">
           <span aria-hidden className="fc-live" />
           {phase === 'done' ? 'Es ist so weit' : 'Countdown'}
@@ -123,7 +142,7 @@ export function FinalCountdown({
         )}
 
         <div className="fc-foot">
-          <span className="fc-line">{PHASE_LINE[phase]}</span>
+          {line && <span className="fc-line">{line}</span>}
           <span className="fc-when">
             {custom ? `Ferienbeginn ${when}` : `ab ${when}, 00:00${stage ? '' : ' · Uhrzeit über das Uhr-Symbol'}`}
           </span>

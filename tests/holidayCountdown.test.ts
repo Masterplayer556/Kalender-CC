@@ -3,6 +3,10 @@ import {
   asCountdownPref,
   chosenFerien,
   countdownPhase,
+  SPLASHES,
+  SPLASH_MS,
+  splashIndex,
+  sameLine,
   countdownTarget,
   lastWeekdayBefore,
   localDateTimeMs,
@@ -78,5 +82,24 @@ describe('Ferien-Countdown', () => {
     expect(countdownPhase(20 * 60_000)).toBe('hour')
     expect(countdownPhase(9000)).toBe('minute')
     expect(countdownPhase(0)).toBe('done')
+  })
+})
+
+describe('Splash-Sprüche', () => {
+  it('ohne ß und ohne doppelte', () => {
+    expect(SPLASHES.length).toBeGreaterThan(0)
+    expect(new Set(SPLASHES).size).toBe(SPLASHES.length)
+    expect(SPLASHES.some((s) => s.includes('ß'))).toBe(false)
+  })
+
+  it('wechseln alle 7 Sekunden der Reihe nach, jeder kommt dran', () => {
+    expect(splashIndex(0, 3)).toBe(splashIndex(SPLASH_MS - 1, 3))
+    const seen = new Set(Array.from({ length: SPLASHES.length }, (_, i) => splashIndex(i * SPLASH_MS, 11)))
+    expect(seen.size).toBe(SPLASHES.length)
+  })
+
+  it('gleiche Zeile mit "." oder "!" gilt als gleich', () => {
+    expect(sameLine('Durchhalten – es lohnt sich!', 'Durchhalten – es lohnt sich.')).toBe(true)
+    expect(sameLine('Fast geschafft!', 'Durchhalten – es lohnt sich.')).toBe(false)
   })
 })

@@ -98,3 +98,23 @@ export const PHASE_LINE: Record<CountdownPhase, string> = {
   minute: 'Letzte Minute!',
   done: 'Schöne Ferien!',
 }
+
+/**
+ * Sprüche, die auf der Countdown-Bühne schräg und pulsierend wechseln (wie Splash-Texte auf einem Titelbild).
+ * Eigene Sprüche einfach als weitere Zeile eintragen – sie kommen in dieser Reihenfolge dran.
+ */
+export const SPLASHES: readonly string[] = [
+  'Durchhalten – es lohnt sich!',
+]
+
+/** Alle so viele ms ein neuer Spruch */
+export const SPLASH_MS = 7000
+
+/** Welcher Spruch gerade dran ist: alle SPLASH_MS der nächste der Liste. seed: Startpunkt (zufällig beim Öffnen). */
+export function splashIndex(now: number, seed: number): number {
+  const n = SPLASHES.length
+  return (((seed + Math.floor(now / SPLASH_MS)) % n) + n) % n
+}
+
+/** Gleicher Text, egal ob mit "." oder "!" am Ende? (Dann steht er nicht doppelt auf der Bühne.) */
+export const sameLine = (a: string, b: string) => a.replace(/[.!]+$/, '') === b.replace(/[.!]+$/, '')
