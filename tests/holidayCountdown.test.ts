@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import {
   asCountdownPref,
   chosenFerien,
+  countdownPhase,
   countdownTarget,
   lastWeekdayBefore,
   localDateTimeMs,
@@ -67,5 +68,15 @@ describe('Ferien-Countdown', () => {
     expect(lastWeekdayBefore('2026-12-24')).toBe('2026-12-23') // Do → Mi
     expect(lastWeekdayBefore('2027-02-06')).toBe('2027-02-05') // Sa → Fr
     expect(lastWeekdayBefore('2027-02-08')).toBe('2027-02-05') // Mo → Fr
+  })
+
+  it('Phasen werden zum Schluss immer dramatischer', () => {
+    const h = 3_600_000
+    expect(countdownPhase(10 * 24 * h)).toBe('far')
+    expect(countdownPhase(3 * 24 * h)).toBe('week')
+    expect(countdownPhase(5 * h)).toBe('day')
+    expect(countdownPhase(20 * 60_000)).toBe('hour')
+    expect(countdownPhase(9000)).toBe('minute')
+    expect(countdownPhase(0)).toBe('done')
   })
 })

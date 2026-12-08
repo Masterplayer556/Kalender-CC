@@ -4,7 +4,7 @@
 // Einstellungen über die Symbole: Uhr = welche Ferien die Kachel zählt und ab welchem Moment (z. B. Freitag
 // 15:10 nach der letzten Lektion), Stift = Ferien bearbeiten.
 
-import { useEffect, useState, type CSSProperties } from 'react'
+import { useState, type CSSProperties } from 'react'
 import { useData } from '../../data/DataProvider'
 import { daysBetween, formatDate, formatWeekday, weeksAndDays, type DateKey } from '../../lib/dates'
 import {
@@ -13,7 +13,6 @@ import {
   countdownTarget,
   lastWeekdayBefore,
   localDateTimeMs,
-  splitRemaining,
   upcomingFerien,
   type HolidayCountdownPref,
 } from '../../lib/holidayCountdown'
@@ -24,6 +23,7 @@ import { Modal } from '../Modal'
 import type { PeriodRequest } from '../PeriodEditor'
 import { TimeInput } from '../TimeInput'
 import { useMediaQuery } from '../useMediaQuery'
+import { FinalCountdown, useSecondClock } from './FinalCountdown'
 import { Countdown, Tile } from './Tile'
 
 export function HolidayTile({ today, onOpenPeriod }: { today: DateKey; onOpenPeriod: (req: PeriodRequest) => void }) {
@@ -85,7 +85,11 @@ export function HolidayTile({ today, onOpenPeriod }: { today: DateKey; onOpenPer
             </div>
           ) : (
             <>
-              {roomy && target && <LiveCountdown at={target.at} custom={target.custom} />}
+              {roomy && target && (
+                <div className="pointer-events-none mt-4">
+                  <FinalCountdown name={holiday.period.name} at={target.at} custom={target.custom} progress={ferienProgress} size="tile" />
+                </div>
+              )}
               <div className="mt-auto pt-4">
                 <div className="num text-5xl md:text-[64px]"><Countdown days={holiday.daysUntil} delay={80} /></div>
                 <div className="mt-1 leading-tight font-bold">
@@ -134,66 +138,6 @@ export function HolidayTile({ today, onOpenPeriod }: { today: DateKey; onOpenPer
   )
 }
 
-/** Aktuelle Zeit, jede Sekunde neu – nur solange die App sichtbar ist. */
-function useSecondClock(): number {
-  const [now, setNow] = useState(() => Date.now())
-  useEffect(() => {
-    let timer: ReturnType<typeof setTimeout> | undefined
-    const run = () => {
-      clearTimeout(timer)
-      if (document.visibilityState === 'hidden') return
-      setNow(Date.now())
-      timer = setTimeout(run, 1000 - (Date.now() % 1000) + 10) // kurz nach der nächsten vollen Sekunde
-    }
-    run()
-    document.addEventListener('visibilitychange', run)
-    return () => {
-      clearTimeout(timer)
-      document.removeEventListener('visibilitychange', run)
-    }
-  }, [])
-  return now
-}
-
-const pad = (n: number) => String(n).padStart(2, '0')
-
-/** Tage · Std · Min · Sek bis zum Ferienbeginn, darunter der Moment, ab dem gezählt wird. */
-function LiveCountdown({ at, custom, big = false }: { at: string; custom: boolean; big?: boolean }) {
-  const left = localDateTimeMs(at) - useSecondClock()
-  const [date, time] = at.split('T')
-  const when = `${formatWeekday(date)} ${formatDate(date).slice(0, 6)}${custom ? ` · ${time}` : ''}`
-  if (left <= 0) {
-    return (
-      <div className={big ? '' : 'mt-5'}>
-        <div className={`serif leading-none ${big ? 'text-5xl' : 'text-3xl'}`}>Es ist so weit!</div>
-        <div className="muted mt-1 text-sm font-semibold">Seit {when} – schöne Ferien</div>
-      </div>
-    )
-  }
-  const r = splitRemaining(left)
-  const parts = [
-    { value: String(r.days), label: r.days === 1 ? 'Tag' : 'Tage' },
-    { value: pad(r.hours), label: 'Std' },
-    { value: pad(r.minutes), label: 'Min' },
-    { value: pad(r.seconds), label: 'Sek' },
-  ]
-  return (
-    <div className={big ? '' : 'mt-5'}>
-      <div className={`grid gap-2 ${big ? 'grid-cols-2 sm:grid-cols-4' : 'grid-cols-4'}`} role="timer" aria-label={`Noch ${r.days} Tage, ${r.hours} Stunden und ${r.minutes} Minuten`}>
-        {parts.map((p) => (
-          <div key={p.label} className={`rounded-2xl bg-white/45 px-1 text-center dark:bg-white/10 ${big ? 'py-5 sm:py-4' : 'py-2.5'}`}>
-            <div className={`num leading-none tabular-nums ${big ? 'text-[64px] sm:text-[44px]' : 'text-3xl lg:text-[34px]'}`}>{p.value}</div>
-            <div className="muted mt-1 text-[11px] font-bold tracking-wide uppercase">{p.label}</div>
-          </div>
-        ))}
-      </div>
-      <div className="muted mt-2 text-xs font-semibold">
-        {custom ? `Ferienbeginn ${when}` : `bis ${when}, 00:00 – genaue Uhrzeit über das Uhr-Symbol`}
-      </div>
-    </div>
-  )
-}
-
 /** Handy: grosser Countdown nach dem Antippen der Kachel, mit Wegen zu den Einstellungen. */
 function CountdownDialog({
   name,
@@ -216,6 +160,7 @@ function CountdownDialog({
   onEdit: () => void
   onClose: () => void
 }) {
+  const started = localDateTimeMs(at) <= useSecondClock()
   return (
     <Modal
       title={name}
@@ -236,28 +181,31 @@ function CountdownDialog({
         </>
       }
     >
-      <div className="tone-1 rounded-3xl p-4" style={{ background: 'var(--tone-1-bg)' }}>
-        <LiveCountdown at={at} custom={custom} big />
-      </div>
-      <div className="mt-5 flex items-end gap-4">
-        <div className="num text-[72px] leading-[0.85]">{daysUntil}</div>
-        <div className="min-w-0 pb-1 leading-tight">
-          <div className="font-bold">
-            <span className="serif text-[1.3em] font-normal">{daysUntil === 1 ? 'Tag bis' : 'Tage bis'}</span> {name}
+      <FinalCountdown name={name} at={at} custom={custom} progress={progress} size="stage" />
+      {/* Nach dem Start (z. B. Mittwoch 15:10) passt "1 Tag bis …" nicht mehr – dann nur die Bühne */}
+      {!started && (
+        <>
+          <div className="mt-5 flex items-end gap-4">
+            <div className="num text-[72px] leading-[0.85]">{daysUntil}</div>
+            <div className="min-w-0 pb-1 leading-tight">
+              <div className="font-bold">
+                <span className="serif text-[1.3em] font-normal">{daysUntil === 1 ? 'Tag bis' : 'Tage bis'}</span> {name}
+              </div>
+              {weeksAndDays(daysUntil) && <div className="text-sm font-semibold opacity-85">= {weeksAndDays(daysUntil)}</div>}
+              <div className="muted text-sm">
+                noch {schoolDays} {schoolDays === 1 ? 'Schultag' : 'Schultage'}
+              </div>
+            </div>
           </div>
-          {weeksAndDays(daysUntil) && <div className="text-sm font-semibold opacity-85">= {weeksAndDays(daysUntil)}</div>}
-          <div className="muted text-sm">
-            noch {schoolDays} {schoolDays === 1 ? 'Schultag' : 'Schultage'}
-          </div>
-        </div>
-      </div>
-      {progress !== null && (
-        <div className="mt-5" style={{ '--tone': 'var(--tone-1)' } as CSSProperties}>
-          <div className="sun-track mr-2" role="img" aria-label={`${Math.round(progress * 100)} % der Zeit seit den letzten Ferien geschafft`}>
-            <span style={{ width: `${Math.min(100, Math.max(4, progress * 100))}%` }} />
-          </div>
-          <div className="muted mt-2 text-xs font-semibold">{Math.round(progress * 100)} % seit den letzten Ferien geschafft</div>
-        </div>
+          {progress !== null && (
+            <div className="mt-5" style={{ '--tone': 'var(--tone-1)' } as CSSProperties}>
+              <div className="sun-track mr-2" role="img" aria-label={`${Math.round(progress * 100)} % der Zeit seit den letzten Ferien geschafft`}>
+                <span style={{ width: `${Math.min(100, Math.max(4, progress * 100))}%` }} />
+              </div>
+              <div className="muted mt-2 text-xs font-semibold">{Math.round(progress * 100)} % seit den letzten Ferien geschafft</div>
+            </div>
+          )}
+        </>
       )}
     </Modal>
   )
