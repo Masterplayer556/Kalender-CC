@@ -29,10 +29,16 @@ export function StudyWeekTile({ weekBlocks, onOpenBlock }: { weekBlocks: StudyBl
         <WeekRing blocks={weekBlocks} colorOf={colorOf} />
         <div className="min-w-0">
           <span className="tag-label">Lernplan</span>
+          {/* "von 2.3 h" bleibt zusammen (sonst rutscht das "h" allein in die nächste Zeile) */}
           <div className="num mt-1.5 text-4xl">
-            <CountUp value={hours(study.done)} delay={200} format={(n) => String(Math.round(n * 10) / 10)} />{' '}
-            <span className="serif text-2xl font-normal tracking-normal">von</span>{' '}
-            <span className="text-xl font-bold">{hours(study.planned)} h</span>
+            <CountUp value={hours(study.done)} delay={200} format={(n) => decimal(Math.round(n * 10) / 10)} />{' '}
+            <span className="whitespace-nowrap">
+              <span className="serif text-2xl font-normal tracking-normal">von</span>{' '}
+              <span className="text-2xl font-bold">
+                {decimal(hours(study.planned))}
+                <span className="ml-1 text-xl">h</span>
+              </span>
+            </span>
           </div>
           <div className="muted mt-1 text-sm">
             {weekBlocks.length
@@ -41,24 +47,23 @@ export function StudyWeekTile({ weekBlocks, onOpenBlock }: { weekBlocks: StudyBl
           </div>
         </div>
       </div>
-      {/* Pro Fach ein Balken: heller Teil = geplant, voller Teil = erledigt */}
-      {study.bySubject.length > 1 && (
+      {/* Pro Fach ein Balken, jeder für sich: ganze Länge = geplant (blass), gefüllt = erledigt */}
+      {study.bySubject.length > 0 && (
         <ul className="space-y-1.5" aria-label="Lernzeit pro Fach">
           {study.bySubject.slice(0, 4).map((t) => {
             const color = t.subjectId ? (subjectById.get(t.subjectId)?.color ?? 'var(--accent)') : 'var(--accent)'
             const name = t.subjectId ? (subjectById.get(t.subjectId)?.name ?? 'Fach') : 'ohne Fach'
+            const share = t.planned ? t.done / t.planned : 0
             return (
               <li key={t.subjectId ?? '-'} className="grid grid-cols-[minmax(0,5.5rem)_minmax(0,1fr)_auto] items-center gap-2 text-xs font-semibold">
                 <span className="truncate">{name}</span>
-                <span className="relative h-2 overflow-hidden rounded-full bg-(--line)">
-                  <span
-                    className="absolute inset-y-0 left-0 opacity-35"
-                    style={{ width: `${(t.planned / study.bySubject[0].planned) * 100}%`, background: color }}
-                  />
-                  <span
-                    className="bar-grow absolute inset-y-0 left-0"
-                    style={{ width: `${(t.done / study.bySubject[0].planned) * 100}%`, background: color }}
-                  />
+                <span
+                  className="relative h-2 overflow-hidden rounded-full"
+                  style={{ background: `color-mix(in srgb, ${color} 18%, var(--line))` }}
+                  role="img"
+                  aria-label={`${name}: ${Math.round(share * 100)} % erledigt`}
+                >
+                  <span className="bar-grow absolute inset-y-0 left-0 rounded-full" style={{ width: `${share * 100}%`, background: color }} />
                 </span>
                 <span className="muted tabular-nums">
                   {formatDuration(t.done)} / {formatDuration(t.planned)}
@@ -79,6 +84,19 @@ export function StudyWeekTile({ weekBlocks, onOpenBlock }: { weekBlocks: StudyBl
         </button>
       )}
     </Tile>
+  )
+}
+
+/** Kommazahl mit gut sichtbarem Punkt: In der fetten Schrift ging er fast unter ("2.3" sah aus wie "23"). */
+function decimal(n: number) {
+  const [int, frac] = String(n).split('.')
+  if (!frac) return int
+  return (
+    <>
+      {int}
+      <span className="decimal-dot">.</span>
+      {frac}
+    </>
   )
 }
 

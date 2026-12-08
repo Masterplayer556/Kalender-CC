@@ -58,12 +58,14 @@ export type HolidayStatus =
 /**
  * Für die "Heute"-Übersicht: Sind gerade Ferien? Sonst: Wann kommen die nächsten?
  * Zählt nur die Art "Ferien" (ein einzelner freier Tag ist kein Countdown wert).
+ * Mit preferred zählt der Countdown bis zu diesen Ferien statt bis zu den nächsten.
  */
-export function holidayStatus(periods: Period[], today: DateKey): HolidayStatus {
+export function holidayStatus(periods: Period[], today: DateKey, preferred?: Period | null): HolidayStatus {
   const ferien = periods.filter((p) => p.kind === 'ferien').sort(comparePeriods)
   const current = ferien.filter((p) => periodCovers(p, today)).sort((a, b) => b.end_date.localeCompare(a.end_date))[0]
   if (current) return { state: 'during', period: current, daysLeft: daysBetween(today, current.end_date) + 1 }
-  const next = ferien.find((p) => p.start_date > today)
+  // preferred: selbst gewählte Ferien (Ferien-Kachel), solange sie noch bevorstehen
+  const next = preferred && preferred.start_date > today ? preferred : ferien.find((p) => p.start_date > today)
   if (!next) return null
   return {
     state: 'upcoming',
