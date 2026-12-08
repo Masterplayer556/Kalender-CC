@@ -3,6 +3,9 @@ import {
   asCountdownPref,
   chosenFerien,
   countdownPhase,
+  SPLASHES,
+  SPLASH_MS,
+  splashIndex,
   countdownTarget,
   lastWeekdayBefore,
   localDateTimeMs,
@@ -78,5 +81,20 @@ describe('Ferien-Countdown', () => {
     expect(countdownPhase(20 * 60_000)).toBe('hour')
     expect(countdownPhase(9000)).toBe('minute')
     expect(countdownPhase(0)).toBe('done')
+  })
+})
+
+describe('Splash-Sprüche', () => {
+  it('25 verschiedene, ohne ß', () => {
+    expect(SPLASHES).toHaveLength(25)
+    expect(new Set(SPLASHES).size).toBe(25)
+    expect(SPLASHES.some((s) => s.includes('ß'))).toBe(false)
+  })
+
+  it('wechseln alle 7 Sekunden und kommen alle dran, bevor sich einer wiederholt', () => {
+    expect(splashIndex(0, 3)).toBe(splashIndex(SPLASH_MS - 1, 3))
+    expect(splashIndex(SPLASH_MS, 3)).not.toBe(splashIndex(0, 3))
+    const seen = new Set(Array.from({ length: 25 }, (_, i) => splashIndex(i * SPLASH_MS, 11)))
+    expect(seen.size).toBe(25)
   })
 })

@@ -98,3 +98,45 @@ export const PHASE_LINE: Record<CountdownPhase, string> = {
   minute: 'Letzte Minute!',
   done: 'Schöne Ferien!',
 }
+
+/** Sprüche, die auf der Countdown-Bühne schräg und pulsierend wechseln (wie Splash-Texte auf einem Titelbild). */
+export const SPLASHES = [
+  'Jetzt mit 100 % mehr Ferien!',
+  'Schulfrei in Sicht!',
+  'Hausaufgaben? Nie gehört.',
+  'Wecker aus, Sonne an!',
+  'Ausschlafen ist ein Grundrecht!',
+  'Fast geschafft!',
+  'Jede Sekunde zählt – wortwörtlich!',
+  'Schon gepackt?',
+  'Pausenglocke, extra lang!',
+  'Lernen lohnt sich – Ferien auch!',
+  'Der Stundenplan zittert schon!',
+  'Tests haben Ferienverbot!',
+  'Powered by Vorfreude!',
+  'Pyjama-Tage voraus!',
+  'Die Couch wartet schon!',
+  'Mathe macht Pause!',
+  'Vokabeln dürfen auch schlafen!',
+  'Bonjour, les vacances !',
+  'Snooze-Taste freigeschaltet!',
+  'Durchhalten, Legende!',
+  'Countdown läuft – du auch!',
+  'Bald: Frühstück um 11!',
+  'Heisse Schoggi statt Hausaufgaben!',
+  'Auch auf dem iPad!',
+  'Sonnenbrille bereithalten!',
+] as const
+
+/** Alle so viele ms ein neuer Spruch */
+export const SPLASH_MS = 7000
+
+/**
+ * Welcher Spruch gerade dran ist: wechselt alle SPLASH_MS, in durchmischter Reihenfolge (Schritt 7 ist
+ * teilerfremd zu 25, so kommt jeder Spruch einmal, bevor sich einer wiederholt). seed: Startpunkt, z. B. zufällig
+ * beim Öffnen, damit nicht immer derselbe zuerst kommt.
+ */
+export function splashIndex(now: number, seed: number): number {
+  const n = SPLASHES.length
+  return (((seed + Math.floor(now / SPLASH_MS) * 7) % n) + n) % n
+}
