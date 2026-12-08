@@ -77,3 +77,24 @@ export function lastWeekdayBefore(start: DateKey): DateKey {
   while ([0, 6].includes(parseDateKey(day).getDay())) day = addDays(day, -1)
   return day
 }
+
+/** Phase des Countdowns: Je näher die Ferien, desto dramatischer die Bühne (Farben, Puls, Spruch). */
+export type CountdownPhase = 'far' | 'week' | 'day' | 'hour' | 'minute' | 'done'
+
+export function countdownPhase(ms: number): CountdownPhase {
+  if (ms <= 0) return 'done'
+  if (ms <= 60_000) return 'minute'
+  if (ms <= 3_600_000) return 'hour'
+  if (ms <= 86_400_000) return 'day'
+  if (ms <= 7 * 86_400_000) return 'week'
+  return 'far'
+}
+
+export const PHASE_LINE: Record<CountdownPhase, string> = {
+  far: 'Durchhalten – es lohnt sich.',
+  week: 'Die letzte Woche läuft.',
+  day: 'Die letzten Stunden!',
+  hour: 'Gleich ist es so weit …',
+  minute: 'Letzte Minute!',
+  done: 'Schöne Ferien!',
+}
