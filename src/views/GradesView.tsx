@@ -124,7 +124,7 @@ export function GradesView({
 
   return (
     <div className="h-full overflow-y-auto">
-      <div className="mx-auto max-w-6xl space-y-4 px-4 pb-32 md:px-6 md:pb-10">
+      <div className="mx-auto max-w-6xl space-y-4 px-4 pb-[calc(8rem+env(safe-area-inset-bottom))] md:px-6 md:pb-10">
         <div className="flex flex-wrap items-center gap-2">
           <select className="input w-auto! font-semibold" value={semester} aria-label="Semester" onChange={(e) => setSemester(e.target.value)}>
             {semesterOptions.map(([key, label]) => (

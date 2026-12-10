@@ -279,7 +279,7 @@ function CompactMonth({
   const nothing = selEntries.length === 0 && selBlocks.length === 0 && selPeriods.length === 0
 
   return (
-    <div className="h-full overflow-y-auto overscroll-contain pb-28">
+    <div className="h-full overflow-y-auto overscroll-contain pb-[calc(7rem+env(safe-area-inset-bottom))]">
       <div className="sticky top-0 z-10 grid grid-cols-7 border-b border-slate-200 bg-(--surface) text-center text-[11px] font-medium text-slate-500 dark:border-slate-800">
         {WEEKDAY_LABELS.map((label) => (
           <div key={label} className="py-1.5">

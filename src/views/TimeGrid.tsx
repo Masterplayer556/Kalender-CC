@@ -112,7 +112,8 @@ export function TimeGrid({
 
   return (
     <div ref={scrollRef} className={`h-full overscroll-contain ${compact ? 'overflow-x-hidden overflow-y-auto' : 'overflow-auto'}`}>
-      <div className={minWidth}>
+      {/* iPhone: unten Platz, damit die letzten Stunden nicht unter der schwebenden Leiste liegen */}
+      <div className={`${minWidth} pb-[calc(6rem+env(safe-area-inset-bottom))] md:pb-0`}>
         {/* Kopfzeile mit Tagen und ganztägigen Einträgen */}
         <div
           className="sticky top-0 z-20 grid border-b border-slate-200 bg-(--surface) dark:border-slate-800"

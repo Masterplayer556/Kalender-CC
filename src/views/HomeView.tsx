@@ -156,7 +156,7 @@ export function HomeView({
 
   return (
     <div className="h-full overflow-y-auto">
-      <div className="mx-auto grid max-w-6xl grid-cols-2 gap-3 px-4 pb-32 md:grid-cols-6 md:gap-4 md:px-6 md:pb-10 lg:grid-cols-12">
+      <div className="mx-auto grid max-w-6xl grid-cols-2 gap-3 px-4 pb-[calc(8rem+env(safe-area-inset-bottom))] md:grid-cols-6 md:gap-4 md:px-6 md:pb-10 lg:grid-cols-12">
         <NextTestTile tests={nextTests} today={today} onOpenEntry={onOpenEntry} />
 
         <HolidayTile today={today} onOpenPeriod={onOpenPeriod} />

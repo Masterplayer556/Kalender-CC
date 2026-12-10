@@ -82,18 +82,21 @@ export function TabBar({ section, onSection, onAdd, addLabel, canAdd }: NavProps
   )
 
   return (
-    <nav
-      aria-label="Bereiche"
-      className="nav-bar nav-tabs fixed inset-x-3.5 z-30 grid h-[72px] grid-cols-5 items-center px-1.5"
-      style={{ bottom: 'calc(env(safe-area-inset-bottom) + 12px)' }}
-    >
-      {ITEMS.slice(0, 2).map((item) => (
-        <Item key={item.section} item={item} active={section === item.section} onClick={() => onSection(item.section)} />
-      ))}
-      <div className="grid place-items-center">{plus}</div>
-      {ITEMS.slice(2).map((item) => (
-        <Item key={item.section} item={item} active={section === item.section} onClick={() => onSection(item.section)} />
-      ))}
-    </nav>
+    <>
+      <div aria-hidden className="nav-fade" />
+      <nav
+        aria-label="Bereiche"
+        className="nav-bar nav-tabs fixed inset-x-3.5 z-30 grid h-[72px] grid-cols-5 items-center px-1.5"
+        style={{ bottom: 'calc(env(safe-area-inset-bottom) + 12px)' }}
+      >
+        {ITEMS.slice(0, 2).map((item) => (
+          <Item key={item.section} item={item} active={section === item.section} onClick={() => onSection(item.section)} />
+        ))}
+        <div className="grid place-items-center">{plus}</div>
+        {ITEMS.slice(2).map((item) => (
+          <Item key={item.section} item={item} active={section === item.section} onClick={() => onSection(item.section)} />
+        ))}
+      </nav>
+    </>
   )
 }
