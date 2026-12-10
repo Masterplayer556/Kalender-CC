@@ -4,7 +4,7 @@ import { useRef, useState, type FormEvent } from 'react'
 import { useData } from '../data/DataProvider'
 import { CATEGORIES, CATEGORY_KEYS, NO_SUBJECT_COLOR, blockTerms } from '../lib/categories'
 import { addDays, blockEndTime, daysBetween, endTimeOf, formatTime, isoToLocal, timeToMinutes, todayKey, type DateKey } from '../lib/dates'
-import { formatGrade, gradeClass } from '../lib/grades'
+import { canGradeTest, formatGrade, gradeClass } from '../lib/grades'
 import { shiftOpenBlocks } from '../lib/studyBlocks'
 import type { Attachment, Category, PendingAttachment, StudyBlockInput } from '../types'
 import { AttachmentsEditor } from './AttachmentsEditor'
@@ -86,6 +86,8 @@ export function EntryEditor({
   const [keptAttachments, setKeptAttachments] = useState<Attachment[]>(savedAttachments)
   const [pendingAttachments, setPendingAttachments] = useState<PendingAttachment[]>([])
   const linkedGrades = editingId ? (gradesByEntry.get(editingId) ?? []) : []
+  // Eine Note gibt es erst nach dem Test (gespeichertes Datum vor heute)
+  const testOver = !!existing && canGradeTest(existing.date, todayKey())
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
@@ -422,8 +424,8 @@ export function EntryEditor({
                 <button
                   type="button"
                   className="btn-secondary"
-                  disabled={!online || !multiGrade || !existing?.multi_grade}
-                  title={multiGrade && !existing?.multi_grade ? 'Zuerst speichern' : undefined}
+                  disabled={!online || !multiGrade || !existing?.multi_grade || !testOver}
+                  title={!testOver ? 'Erst nach dem Test' : multiGrade && !existing?.multi_grade ? 'Zuerst speichern' : undefined}
                   onClick={() => onOpenGrade({ entryId: editingId })}
                 >
                   <Icon name="plus" className="h-4 w-4" /> weitere Note
@@ -446,12 +448,12 @@ export function EntryEditor({
               </>
             ) : (
               <>
-                <span className="text-sm text-slate-500">noch keine</span>
+                <span className="text-sm text-slate-500">{testOver ? 'noch keine' : 'erst nach dem Test'}</span>
                 <div className="flex-1" />
                 <button
                   type="button"
                   className="btn-secondary"
-                  disabled={!online}
+                  disabled={!online || !testOver}
                   onClick={() => onOpenGrade({ entryId: editingId })}
                 >
                   Note eintragen

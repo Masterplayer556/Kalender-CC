@@ -141,8 +141,14 @@ export function formatGrade(x: number): string {
   return String(Math.round(x * 100) / 100)
 }
 
-/** Farbe nach Note: ab 4.5 gut, 4–4.5 knapp genügend, unter 4 ungenügend */
-export function gradeTone(x: number): 'good' | 'ok' | 'bad' {
+/** Ab dieser Note gilt eine Note (oder ein Schnitt) als "sehr gut" */
+export const GREAT_FROM = 5.3
+
+export type GradeTone = 'great' | 'good' | 'ok' | 'bad'
+
+/** Farbe nach Note: ab 5.3 sehr gut, ab 4.5 gut, 4–4.5 knapp genügend, unter 4 ungenügend */
+export function gradeTone(x: number): GradeTone {
+  if (x >= GREAT_FROM) return 'great'
   if (x >= 4.5) return 'good'
   if (x >= 4) return 'ok'
   return 'bad'
@@ -150,5 +156,18 @@ export function gradeTone(x: number): 'good' | 'ok' | 'bad' {
 
 /** CSS-Klasse für die Notenfarbe. Die Namen stehen hier ausgeschrieben, damit Tailwind sie findet. */
 export function gradeClass(x: number): string {
-  return { good: 'grade-good', ok: 'grade-ok', bad: 'grade-bad' }[gradeTone(x)]
+  return { great: 'grade-great', good: 'grade-good', ok: 'grade-ok', bad: 'grade-bad' }[gradeTone(x)]
+}
+
+/** Wort zur Note: "sehr gut", "gut", "genügend", "ungenügend" */
+export function gradeLabel(x: number): string {
+  return { great: 'sehr gut', good: 'gut', ok: 'genügend', bad: 'ungenügend' }[gradeTone(x)]
+}
+
+/**
+ * Darf eine Note mit diesem Test verknüpft werden? Erst, wenn der Test vorbei ist
+ * (Testdatum vor heute) – für einen Test im Januar gibt es heute noch keine Note.
+ */
+export function canGradeTest(testDate: string, today: string): boolean {
+  return testDate < today
 }
