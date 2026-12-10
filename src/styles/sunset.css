@@ -174,7 +174,8 @@
 }
 /* Kachel "Nächster Test": Die Sonne steht über einem Horizont und sinkt, je näher der Test rückt
    (--sun-elev, gesetzt in NextTestTile). Am Testtag ist nur noch ein Rand zu sehen.
-   iPad: rechts in der Mitte, wo Platz ist; iPhone: kleiner oben rechts, ohne sichtbaren Horizont. */
+   iPad: rechts in der Mitte, wo Platz ist; iPhone: kleiner oben rechts. Der Horizont ist immer sichtbar –
+   ohne ihn sähe die halb untergegangene Sonne einfach abgeschnitten aus. */
 .hero-sun {
   --horizon: 74%;
   --sun-r: 62px;
@@ -228,9 +229,6 @@
     --sun-x: calc(100% - 64px);
     --sun-r: 27px;
     --sun-opacity: 0.85;
-  }
-  .hero-horizon {
-    display: none;
   }
 }
 /* Glas-Etikette ("Nächster Test") */

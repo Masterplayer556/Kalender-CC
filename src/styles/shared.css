@@ -111,6 +111,23 @@
   flex-direction: column;
   padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
 }
+/* iPhone (Leiste unten): Inhalt läuft bis an den unteren Rand – sonst endete er über dem Home-Balken
+   mit einer harten Kante unter der schwebenden Leiste. Die Ansichten haben unten genug Abstand (pb-32). */
+@media (max-width: 767px) {
+  .app-root {
+    padding-bottom: 0;
+  }
+}
+/* Unter der schwebenden Leiste blendet der Inhalt weich in den Hintergrund aus */
+.nav-fade {
+  position: fixed;
+  inset-inline: 0;
+  bottom: 0;
+  z-index: 20;
+  height: calc(env(safe-area-inset-bottom) + 56px);
+  pointer-events: none;
+  background: linear-gradient(to bottom, transparent, color-mix(in srgb, var(--bg) 92%, transparent) 70%);
+}
 /* Himmel hinter der ganzen App: weiche Lichtflecken (je nach Tageszeit, sky.css), dunkel mit Sternen.
    Er wandert ganz langsam. Eigene Ebene (statt Hintergrund von <body>), damit die Bewegung den Akku schont. */
 .app-root::before {

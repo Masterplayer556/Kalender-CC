@@ -35,7 +35,7 @@ export function UpcomingView({
 
   return (
     <div className="h-full overflow-y-auto">
-      <div className="mx-auto max-w-3xl space-y-6 p-3 pb-28">
+      <div className="mx-auto max-w-3xl space-y-6 p-3 pb-[calc(7rem+env(safe-area-inset-bottom))]">
         {showToday && (
           <TodayPanel
             entries={entries}

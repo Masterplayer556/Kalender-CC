@@ -18,7 +18,7 @@ export function SearchView({
 
   return (
     <div className="h-full overflow-y-auto">
-      <div className="mx-auto max-w-3xl p-3 pb-28">
+      <div className="mx-auto max-w-3xl p-3 pb-[calc(7rem+env(safe-area-inset-bottom))]">
         <p className="mb-3 text-sm text-slate-500">
           {results.length === 0 ? 'Keine Treffer.' : `${results.length} Treffer für „${query.trim()}“`}
         </p>

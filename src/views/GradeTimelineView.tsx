@@ -120,7 +120,7 @@ export function GradeTimelineView({ onOpenGrade, onBack }: { onOpenGrade: (req: 
 
   return (
     <div ref={scrollRef} className="h-full overflow-y-auto">
-      <div className="mx-auto max-w-6xl px-4 pb-32 md:px-6 md:pb-10">
+      <div className="mx-auto max-w-6xl px-4 pb-[calc(8rem+env(safe-area-inset-bottom))] md:px-6 md:pb-10">
         <div className="mb-3 flex flex-wrap items-center gap-2">
           <button className="btn-secondary px-3" onClick={onBack}>
             <Icon name="left" className="h-4 w-4" /> Noten

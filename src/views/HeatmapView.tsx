@@ -55,7 +55,7 @@ export function HeatmapView({
 
   return (
     <div className="h-full overflow-y-auto">
-      <div className="mx-auto grid max-w-6xl grid-cols-1 gap-4 px-4 pb-32 md:px-6 md:pb-8 lg:grid-cols-[minmax(0,1fr)_340px] lg:items-start">
+      <div className="mx-auto grid max-w-6xl grid-cols-1 gap-4 px-4 pb-[calc(8rem+env(safe-area-inset-bottom))] md:px-6 md:pb-8 lg:grid-cols-[minmax(0,1fr)_340px] lg:items-start">
         {/* ---------- Raster ---------- */}
         <section className="tile min-w-0 p-2.5 md:p-4" aria-label="Belastung pro Tag">
           <div className="mb-2 flex justify-end">

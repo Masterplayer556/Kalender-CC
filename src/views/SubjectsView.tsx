@@ -233,7 +233,7 @@ export function SubjectsView({ onOpenPeriod }: { onOpenPeriod: (req: PeriodReque
 
   return (
     <div className="h-full overflow-y-auto">
-      <div className="mx-auto grid max-w-6xl gap-6 px-4 pb-32 md:px-6 md:pb-10 lg:grid-cols-2 lg:items-start">
+      <div className="mx-auto grid max-w-6xl gap-6 px-4 pb-[calc(8rem+env(safe-area-inset-bottom))] md:px-6 md:pb-10 lg:grid-cols-2 lg:items-start">
         <div className="space-y-6">
           <ThemePicker />
           <PeriodsSection onOpenPeriod={onOpenPeriod} />
