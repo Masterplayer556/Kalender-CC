@@ -141,7 +141,7 @@ export function TodayPanel({
       )}
 
       {(nextTest || nextBlock) && (
-        <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-1">
+        <div className="grid grid-cols-[minmax(0,1fr)] gap-2 sm:grid-cols-2 lg:grid-cols-1">
           {nextTest && (
             <button
               className="rounded-xl bg-(--surface) p-2 text-left shadow-sm"

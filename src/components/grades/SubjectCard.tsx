@@ -55,7 +55,7 @@ export function SubjectCard({
   const status = target ? targetStatus(grades, target, upcoming) : null
 
   return (
-    <li className="tile tile-in flex flex-col p-4 md:p-5" style={{ '--i': index } as CSSProperties}>
+    <li className="tile tile-in flex min-w-0 flex-col p-4 md:p-5" style={{ '--i': index } as CSSProperties}>
       <div className="flex items-start gap-3">
         <span
           className="mt-1 h-3.5 w-3.5 shrink-0 rounded-full"

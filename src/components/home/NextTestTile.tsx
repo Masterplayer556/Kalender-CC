@@ -69,7 +69,7 @@ export function NextTestTile({ tests, today, onOpenEntry }: { tests: Entry[]; to
               </span>
             </div>
             {many ? (
-              <ul className="mt-4 grid gap-2 sm:grid-cols-2">
+              <ul className="mt-4 grid grid-cols-[minmax(0,1fr)] gap-2 sm:grid-cols-2">
                 {tests.slice(0, tests.length > MAX_ROWS ? MAX_ROWS - 1 : MAX_ROWS).map((t) => (
                   <li key={t.id}>
                     <TestRow test={t} onOpen={() => onOpenEntry(t.id)} />
