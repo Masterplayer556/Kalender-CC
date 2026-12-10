@@ -139,7 +139,7 @@ export function PeriodEditor({ request, onClose }: { request: PeriodRequest; onC
           />
         </div>
 
-        <div className="grid gap-4 sm:grid-cols-2">
+        <div className="grid grid-cols-[minmax(0,1fr)] gap-4 sm:grid-cols-2">
           <div>
             <label className="label" htmlFor="period-start">Von</label>
             <input

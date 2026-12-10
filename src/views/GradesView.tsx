@@ -147,7 +147,7 @@ export function GradesView({
 
         {overall !== null && (
           <section className="tile-hero tile-in relative overflow-hidden p-5 md:p-6" aria-label="Gesamtschnitt">
-            <div className="relative grid gap-5 lg:grid-cols-[minmax(0,280px)_minmax(0,1fr)] lg:items-end">
+            <div className="relative grid grid-cols-[minmax(0,1fr)] gap-5 lg:grid-cols-[minmax(0,280px)_minmax(0,1fr)] lg:items-end">
               <div>
                 <div className="tag-label hero-pill inline-block rounded-full px-3 py-1.5">Gesamtschnitt</div>
                 <div className="mt-2 flex items-end gap-3">
@@ -216,7 +216,7 @@ export function GradesView({
           <p className="muted py-8 text-center">Noch keine Noten in diesem Zeitraum. Tippe auf „+“, um eine Note einzutragen.</p>
         )}
 
-        <ul className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+        <ul className="grid grid-cols-[minmax(0,1fr)] gap-4 md:grid-cols-2 xl:grid-cols-3">
           {withGrades.map((s, i) => (
             <SubjectCard
               key={s.id}

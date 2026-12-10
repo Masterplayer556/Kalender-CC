@@ -203,7 +203,7 @@ export function GradeEditor({ request, onClose }: { request: GradeRequest; onClo
           </div>
         </div>
 
-        <div className="field-group grid gap-4 sm:grid-cols-2">
+        <div className="field-group grid grid-cols-[minmax(0,1fr)] gap-4 sm:grid-cols-2">
           <div>
             <label className="label" htmlFor="g-subject">Fach</label>
             <select

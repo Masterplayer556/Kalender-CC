@@ -59,6 +59,8 @@ export function useSwipe(
     const onStart = (e: TouchEvent) => {
       cancel()
       if (e.touches.length !== 1) return // zwei Finger = Zoomen
+      // Hineingezoomt: ein Finger verschiebt die Ansicht, statt zu blättern
+      if ((window.visualViewport?.scale ?? 1) > 1.01) return
       const layer = el.querySelector<HTMLElement>('[data-view-current]')
       if (!layer || scrollsHorizontally(e.target, el)) return
       const t = e.touches[0]
@@ -67,6 +69,8 @@ export function useSwipe(
 
     const onMove = (e: TouchEvent) => {
       if (!g) return
+      // Zweiter Finger dazugekommen = Zoomen: Wischen abbrechen, sonst blockiert preventDefault das Zoomen
+      if (e.touches.length > 1) return cancel()
       const t = e.touches[0]
       const dx = t.clientX - g.x
       if (g.axis === null) {
