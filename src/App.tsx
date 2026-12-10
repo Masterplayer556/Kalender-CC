@@ -24,6 +24,7 @@ import { StudyBlockMenu } from './components/StudyBlockMenu'
 import { GradeEditor, type GradeRequest } from './components/GradeEditor'
 import { PeriodEditor, type PeriodRequest } from './components/PeriodEditor'
 import { GradesView } from './views/GradesView'
+import { GradeTimelineView } from './views/GradeTimelineView'
 import { ToastProvider } from './components/Toast'
 import { TodayPanel } from './components/TodayPanel'
 import { useMediaQuery } from './components/useMediaQuery'
@@ -94,7 +95,7 @@ function Shell() {
   const [blockMenu, setBlockMenu] = useState<string | null>(null) // id des angetippten Lernblocks
   const [gradeEditor, setGradeEditor] = useState<GradeRequest | null>(null)
   const [periodEditor, setPeriodEditor] = useState<PeriodRequest | null>(null)
-  const onGradesTab = route.view === 'noten' && !search.trim()
+  const onGradesTab = (route.view === 'noten' || route.view === 'verlauf') && !search.trim()
 
   // Tageswechsel: Bleibt die App über Mitternacht offen, zeichnet sie sich neu –
   // sonst zeigten "Heute", Countdowns und "Noch diese Woche" weiter den Stand von gestern.
@@ -242,7 +243,15 @@ function Shell() {
           />
         )
       case 'noten':
-        return <GradesView onOpenGrade={setGradeEditor} onGoSubjects={() => changeView({ view: 'mehr' })} />
+        return (
+          <GradesView
+            onOpenGrade={setGradeEditor}
+            onGoSubjects={() => changeView({ view: 'mehr' })}
+            onOpenTimeline={() => changeView({ view: 'verlauf' })}
+          />
+        )
+      case 'verlauf':
+        return <GradeTimelineView onOpenGrade={setGradeEditor} onBack={() => changeView({ view: 'noten' })} />
       case 'mehr':
         return <SubjectsView onOpenPeriod={setPeriodEditor} />
     }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { rollToday } from '../src/lib/router'
+import { parseHash, rollToday, sectionOf } from '../src/lib/router'
 
 describe('Tageswechsel', () => {
   it('stand auf heute → springt auf den neuen Tag', () => {
@@ -16,5 +16,12 @@ describe('Tageswechsel', () => {
   })
   it('gleicher Tag → nichts ändern', () => {
     expect(rollToday({ view: 'monat', date: '2026-11-26' }, '2026-11-26', '2026-11-26')).toBeNull()
+  })
+})
+
+describe('Verlauf', () => {
+  it('gehört zum Bereich Noten und lässt sich direkt öffnen', () => {
+    expect(sectionOf('verlauf')).toBe('noten')
+    expect(parseHash('#/verlauf', '2026-12-10', 'heute').view).toBe('verlauf')
   })
 })

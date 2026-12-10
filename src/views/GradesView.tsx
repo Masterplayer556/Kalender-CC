@@ -5,6 +5,7 @@ import { useMemo, type CSSProperties } from 'react'
 import { useData } from '../data/DataProvider'
 import { BmSection } from '../components/BmSection'
 import { CountUp } from '../components/CountUp'
+import { Icon } from '../components/Icon'
 import { GradeChart } from '../components/GradeChart'
 import type { GradeRequest } from '../components/GradeEditor'
 import { Delta } from '../components/grades/GradeBadges'
@@ -31,9 +32,11 @@ const ALL = ALL_SEMESTERS
 export function GradesView({
   onOpenGrade,
   onGoSubjects,
+  onOpenTimeline,
 }: {
   onOpenGrade: (req: GradeRequest) => void
   onGoSubjects: () => void
+  onOpenTimeline: () => void // Seite "Verlauf": ganzer Verlauf mit allen Zeitpunkten
 }) {
   const { grades, gradesMissing, subjects, entries, gradesByEntry, online, prefs, setPref } = useData()
   const today = todayKey()
@@ -169,7 +172,8 @@ export function GradesView({
                       <span className="text-sm font-bold">noch {(targets[OVERALL] - overall).toFixed(2)} bis zum Ziel</span>
                     ))}
                 </div>
-                <div className="mt-4 flex gap-2">
+                {/* Statistik antippen → Seite "Verlauf" */}
+                <button className="mt-4 flex w-full gap-2 text-left active:scale-[0.98]" onClick={onOpenTimeline} aria-label="Ganzen Verlauf ansehen">
                   {[
                     { n: withGrades.length, label: 'Fächer' },
                     { n: visible.length, label: 'Noten' },
@@ -180,18 +184,23 @@ export function GradesView({
                       <div className="text-xs font-semibold opacity-85">{s.label}</div>
                     </div>
                   ))}
-                </div>
+                </button>
               </div>
               <div style={heroChartStyle}>
                 {trend.length > 1 ? (
-                  <GradeChart
-                    line={trend}
-                    color="#ffffff"
-                    height={200}
-                    range={range}
-                    label="Verlauf des Gesamtschnitts"
-                    target={targets[OVERALL] ? { value: targets[OVERALL], label: `Ziel ${formatGrade(targets[OVERALL])}` } : null}
-                  />
+                  <button className="block w-full text-left" onClick={onOpenTimeline} aria-label="Ganzen Verlauf ansehen">
+                    <GradeChart
+                      line={trend}
+                      color="#ffffff"
+                      height={200}
+                      range={range}
+                      label="Verlauf des Gesamtschnitts"
+                      target={targets[OVERALL] ? { value: targets[OVERALL], label: `Ziel ${formatGrade(targets[OVERALL])}` } : null}
+                    />
+                    <span className={`mt-1 inline-flex items-center gap-1 rounded-(--r-chip) px-2.5 py-1 text-xs font-bold ${glass}`}>
+                      Ganzer Verlauf <Icon name="right" className="h-3.5 w-3.5" />
+                    </span>
+                  </button>
                 ) : (
                   <p className="text-sm font-semibold opacity-85">Der Verlauf erscheint ab der zweiten Note.</p>
                 )}

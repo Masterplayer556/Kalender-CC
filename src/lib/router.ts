@@ -4,9 +4,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { addDays, addMonths, isDateKey, todayKey, type DateKey } from './dates'
 
-export type ViewName = 'heute' | 'monat' | 'woche' | 'tag' | 'liste' | 'heatmap' | 'noten' | 'mehr'
+export type ViewName = 'heute' | 'monat' | 'woche' | 'tag' | 'liste' | 'heatmap' | 'noten' | 'verlauf' | 'mehr'
 
-const VIEWS: ViewName[] = ['heute', 'monat', 'woche', 'tag', 'liste', 'heatmap', 'noten', 'mehr']
+const VIEWS: ViewName[] = ['heute', 'monat', 'woche', 'tag', 'liste', 'heatmap', 'noten', 'verlauf', 'mehr']
 
 /** Ansichten im Bereich "Kalender" (Umschalter oben) */
 export type CalendarView = 'monat' | 'woche' | 'tag' | 'liste' | 'heatmap'
@@ -18,7 +18,8 @@ export const isCalendarView = (v: ViewName): v is CalendarView => (CALENDAR_VIEW
 
 /** Die vier Bereiche der Navigation */
 export type Section = 'heute' | 'kalender' | 'noten' | 'mehr'
-export const sectionOf = (v: ViewName): Section => (isCalendarView(v) ? 'kalender' : v)
+/** "Verlauf" ist eine Unterseite von "Noten" */
+export const sectionOf = (v: ViewName): Section => (isCalendarView(v) ? 'kalender' : v === 'verlauf' ? 'noten' : v)
 
 export interface Route {
   view: ViewName

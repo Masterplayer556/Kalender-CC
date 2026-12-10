@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { overallTrend, runningAverage, trendDelta } from '../src/lib/gradeStats'
+import { gradeTimeline, overallTrend, runningAverage, trendDelta } from '../src/lib/gradeStats'
 
 describe('runningAverage', () => {
   it('ein Punkt pro Datum, gewichtet und chronologisch', () => {
@@ -47,5 +47,39 @@ describe('trendDelta', () => {
   })
   it('nur ein Punkt → null', () => {
     expect(trendDelta(points.slice(0, 1), '2026-10-05')).toBeNull()
+  })
+})
+
+describe('gradeTimeline', () => {
+  const grades = [
+    { subject_id: 'm', date: '2026-09-01', grade: 5, weight: 1 },
+    { subject_id: 'f', date: '2026-09-05', grade: 4, weight: 1 },
+    { subject_id: 'm', date: '2026-09-05', grade: 6, weight: 1 },
+    { subject_id: 'm', date: '2026-10-01', grade: 4, weight: 2 },
+  ]
+  const steps = gradeTimeline(grades)
+  it('ein Schritt pro Datum, chronologisch', () => {
+    expect(steps.map((s) => s.date)).toEqual(['2026-09-01', '2026-09-05', '2026-10-01'])
+    expect(steps[1].grades).toHaveLength(2)
+  })
+  it('erster Schritt: kein Vorher', () => {
+    expect(steps[0].overallBefore).toBeNull()
+    expect(steps[0].overallAfter).toBe(5)
+    expect(steps[0].subjects).toEqual([{ subject_id: 'm', before: null, after: 5 }])
+  })
+  it('Fach- und Gesamtschnitt vorher → nachher', () => {
+    // Mathe 5 → 5.5 (Zeugnis 5.5), Franz neu 4 → Gesamt (5.5 + 4) / 2
+    expect(steps[1].overallBefore).toBe(5)
+    expect(steps[1].overallAfter).toBe(4.75)
+    expect(steps[1].subjects).toEqual([
+      { subject_id: 'f', before: null, after: 4 },
+      { subject_id: 'm', before: 5, after: 5.5 },
+    ])
+    // Mathe (5 + 6 + 4×2) / 4 = 4.75 → Zeugnis 5, Gesamt (5 + 4) / 2
+    expect(steps[2].subjects).toEqual([{ subject_id: 'm', before: 5.5, after: 4.75 }])
+    expect(steps[2].overallAfter).toBe(4.5)
+  })
+  it('letzter Schritt = Ende von overallTrend', () => {
+    expect(steps.map((s) => s.overallAfter)).toEqual(overallTrend(grades).map((p) => p.value))
   })
 })

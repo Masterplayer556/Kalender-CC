@@ -54,6 +54,8 @@ function heading(route: Route, email: string, compact: boolean, hour: number, se
       return { eyebrow: 'Kalender', title: 'Als Nächstes' }
     case 'noten':
       return { eyebrow: semesterLabel(semester), title: 'Noten' }
+    case 'verlauf':
+      return { eyebrow: `Noten · ${semesterLabel(semester)}`, title: 'Verlauf' }
     case 'mehr':
       return { eyebrow: email, title: 'Mehr' }
   }
