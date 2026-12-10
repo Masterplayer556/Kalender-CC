@@ -63,6 +63,7 @@ export function GradeChart({
   range,
   onDot,
   target,
+  selected,
 }: {
   line: TrendPoint[]
   dots?: ChartDot[]
@@ -73,6 +74,7 @@ export function GradeChart({
   range?: [DateKey, DateKey] // fester Zeitraum (sonst von erster bis letzter Note)
   onDot?: (id: string) => void
   target?: { value: number; label: string } | null // Ziellinie
+  selected?: string | null // id des hervorgehobenen Punkts (senkrechte Linie + grösserer Punkt)
 }) {
   const gradId = useId().replace(/:/g, '')
   const [ref, width] = useWidth<HTMLDivElement>()
@@ -211,8 +213,25 @@ export function GradeChart({
             />
           )}
 
+          {(() => {
+            const sel = selected ? dots.find((d) => d.id === selected) : undefined
+            if (!sel) return null
+            return (
+              <line
+                x1={X(sel.date)}
+                x2={X(sel.date)}
+                y1={pad.t}
+                y2={pad.t + innerH}
+                stroke={color}
+                strokeWidth={1.5}
+                strokeDasharray="3 4"
+                opacity={0.7}
+              />
+            )
+          })()}
+
           {dots.map((d) => {
-            const r = 3.5 + Math.min(d.weight, 3) * 1.5
+            const r = (3.5 + Math.min(d.weight, 3) * 1.5) * (d.id === selected ? 1.6 : 1)
             const cx = X(d.date)
             const cy = Y(d.value)
             const common = {
@@ -220,9 +239,13 @@ export function GradeChart({
               style: { cursor: onDot ? 'pointer' : undefined },
             }
             return (
-              <circle key={d.id} cx={cx} cy={cy} r={r} fill={color} stroke="var(--chart-ring, var(--surface))" strokeWidth={2} opacity={0.9} {...common}>
-                <title>{d.label}</title>
-              </circle>
+              <g key={d.id} {...common}>
+                {/* Unsichtbare grössere Fläche: Punkte lassen sich auf dem Handy leichter antippen */}
+                {onDot && <circle cx={cx} cy={cy} r={Math.max(r, 14)} fill="transparent" />}
+                <circle cx={cx} cy={cy} r={r} fill={color} stroke="var(--chart-ring, var(--surface))" strokeWidth={2} opacity={0.9}>
+                  <title>{d.label}</title>
+                </circle>
+              </g>
             )
           })}
 

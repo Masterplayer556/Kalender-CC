@@ -63,3 +63,45 @@ export function trendDelta(points: TrendPoint[], since: DateKey): number | null 
   if (before === last) return null
   return last.value - before.value
 }
+
+/** Ein Schritt der Zeitleiste: alle Noten eines Tages und was sie am Schnitt verändert haben. */
+export interface TimelineStep<G extends GradeLike> {
+  date: DateKey
+  grades: G[] // Noten dieses Tages
+  overallBefore: number | null // Gesamtschnitt davor (null beim ersten Schritt)
+  overallAfter: number // Gesamtschnitt danach (wie overallTrend)
+  /** Pro betroffenem Fach: Schnitt vorher/nachher (vorher null = erste Note im Fach) */
+  subjects: { subject_id: string; before: number | null; after: number }[]
+}
+
+/**
+ * Zeitleiste von der ersten bis zur letzten Note: pro Datum ein Schritt mit den neuen Noten,
+ * dem Fachschnitt vorher → nachher und dem Gesamtschnitt (wie im Zeugnis) vorher → nachher.
+ */
+export function gradeTimeline<G extends GradeLike>(grades: G[]): TimelineStep<G>[] {
+  const steps: TimelineStep<G>[] = []
+  const bySubject = new Map<string, { grade: number; weight: number }[]>()
+  const overall = () => {
+    const reports = [...bySubject.values()].map((list) => roundToHalf(weightedAverage(list)!))
+    return reports.reduce((a, b) => a + b, 0) / reports.length
+  }
+  const sorted = byDate(grades)
+  let i = 0
+  while (i < sorted.length) {
+    const date = sorted[i].date
+    const day: G[] = []
+    while (i < sorted.length && sorted[i].date === date) day.push(sorted[i++])
+    const overallBefore = bySubject.size ? overall() : null
+    const touched = [...new Set(day.map((g) => g.subject_id))]
+    const before = new Map(touched.map((s) => [s, bySubject.has(s) ? weightedAverage(bySubject.get(s)!)! : null]))
+    for (const g of day) bySubject.set(g.subject_id, [...(bySubject.get(g.subject_id) ?? []), g])
+    steps.push({
+      date,
+      grades: day,
+      overallBefore,
+      overallAfter: overall(),
+      subjects: touched.map((s) => ({ subject_id: s, before: before.get(s)!, after: weightedAverage(bySubject.get(s)!)! })),
+    })
+  }
+  return steps
+}
