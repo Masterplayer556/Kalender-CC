@@ -99,7 +99,11 @@
   color: var(--accent-text);
 }
 
-/* Notenfarben: ab 4.5 gut, ab 4 genügend, darunter ungenügend (siehe gradeTone in lib/grades.ts) */
+/* Notenfarben: ab 5.3 sehr gut, ab 4.5 gut, ab 4 genügend, darunter ungenügend (siehe gradeTone in lib/grades.ts) */
+@utility grade-great {
+  background: var(--great-bg);
+  color: var(--great-fg);
+}
 @utility grade-good {
   background: var(--good-bg);
   color: var(--good-fg);

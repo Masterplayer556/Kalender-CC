@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import {
   ALL_SEMESTERS,
+  canGradeTest,
+  gradeLabel,
+  gradeTone,
   formatGrade,
   gradesInSemester,
   groupBySubject,
@@ -154,5 +157,29 @@ describe('Gesamtschnitt (overallAverage)', () => {
     const map = groupBySubject([g('a', 1), g('b', 2), g('a', 3)])
     expect([...map.keys()]).toEqual(['a', 'b'])
     expect(map.get('a')!.map((x) => x.grade)).toEqual([1, 3])
+  })
+})
+
+describe('gradeTone / gradeLabel', () => {
+  it.each([
+    [6, 'great', 'sehr gut'],
+    [5.3, 'great', 'sehr gut'],
+    [5.25, 'good', 'gut'],
+    [4.5, 'good', 'gut'],
+    [4, 'ok', 'genügend'],
+    [3.9, 'bad', 'ungenügend'],
+  ] as const)('%s → %s', (grade, tone, label) => {
+    expect(gradeTone(grade)).toBe(tone)
+    expect(gradeLabel(grade)).toBe(label)
+  })
+})
+
+describe('canGradeTest', () => {
+  it('Test in der Vergangenheit → verknüpfbar', () => {
+    expect(canGradeTest('2026-12-09', '2026-12-10')).toBe(true)
+  })
+  it('Test heute oder später → nicht verknüpfbar', () => {
+    expect(canGradeTest('2026-12-10', '2026-12-10')).toBe(false)
+    expect(canGradeTest('2027-01-15', '2026-12-10')).toBe(false)
   })
 })

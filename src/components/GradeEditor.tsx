@@ -2,7 +2,7 @@
 
 import { useState, type FormEvent } from 'react'
 import { useData } from '../data/DataProvider'
-import { formatGrade, gradeClass } from '../lib/grades'
+import { canGradeTest, formatGrade, gradeClass, gradeLabel } from '../lib/grades'
 import { formatDate, todayKey } from '../lib/dates'
 import { Modal } from './Modal'
 import { useToast } from './Toast'
@@ -24,7 +24,10 @@ export function GradeEditor({ request, onClose }: { request: GradeRequest; onClo
   const { grades, subjects, entries, entryById, gradesByEntry, online, saveGrade, deleteGrade, restoreGrade } = useData()
   const showToast = useToast()
   const existing = request.gradeId ? grades.find((g) => g.id === request.gradeId) : undefined
-  const fromTest = request.entryId ? entryById.get(request.entryId) : undefined
+  const today = todayKey()
+  // Ein Test, der noch nicht vorbei ist, wird nicht übernommen (noch keine Note möglich)
+  const requestedTest = request.entryId ? entryById.get(request.entryId) : undefined
+  const fromTest = requestedTest && canGradeTest(requestedTest.date, today) ? requestedTest : undefined
 
   // Test ohne Fach: kein Fach vorgeben (sonst landete die Note still im ersten Fach) – man muss eines wählen
   const [subjectId, setSubjectId] = useState(
@@ -32,13 +35,15 @@ export function GradeEditor({ request, onClose }: { request: GradeRequest; onClo
   )
   const [entryId, setEntryId] = useState(existing?.entry_id ?? fromTest?.id ?? '')
   const [title, setTitle] = useState(existing?.title ?? fromTest?.title ?? '')
-  const [date, setDate] = useState(existing?.date ?? fromTest?.date ?? todayKey())
+  const [date, setDate] = useState(existing?.date ?? fromTest?.date ?? today)
 
-  // Tests dieses Fachs, die man verknüpfen kann: noch ohne (andere) Note – oder für mehrere Noten erlaubt.
-  // Neueste zuerst.
+  // Tests dieses Fachs, die man verknüpfen kann: schon vorbei (Datum vor heute) und noch ohne (andere) Note –
+  // oder für mehrere Noten erlaubt. Neueste zuerst.
   // Ein verknüpfter Test ohne Fach bleibt wählbar, auch wenn jetzt ein Fach gewählt ist.
+  // Der bisher verknüpfte Test bleibt wählbar, auch wenn sein Datum inzwischen verschoben wurde.
   const linkableTests = entries
     .filter((e) => e.category === 'test' && (e.subject_id === subjectId || (e.id === entryId && !e.subject_id)))
+    .filter((e) => canGradeTest(e.date, today) || e.id === existing?.entry_id)
     .filter((e) => e.multi_grade || !(gradesByEntry.get(e.id) ?? []).some((g) => g.id !== existing?.id))
     .sort((a, b) => b.date.localeCompare(a.date))
 
@@ -64,6 +69,9 @@ export function GradeEditor({ request, onClose }: { request: GradeRequest; onClo
     if (Number.isNaN(grade) || grade < 1 || grade > 6) return 'Die Note muss zwischen 1 und 6 liegen.'
     const weight = parseDecimal(weightText)
     if (Number.isNaN(weight) || weight <= 0 || weight > 100) return 'Die Gewichtung muss grösser als 0 sein.'
+    const test = entryId ? entryById.get(entryId) : undefined
+    if (test && entryId !== existing?.entry_id && !canGradeTest(test.date, today))
+      return `Der Test „${test.title}“ ist erst am ${formatDate(test.date)} – eine Note gibt es erst danach.`
     return null
   }
 
@@ -163,7 +171,7 @@ export function GradeEditor({ request, onClose }: { request: GradeRequest; onClo
           </div>
           {Number.isFinite(parseDecimal(gradeText)) && parseDecimal(gradeText) >= 1 && parseDecimal(gradeText) <= 6 && (
             <span className={`grade-badge rounded-(--r-ctl) px-3 py-1.5 text-sm font-bold ${gradeClass(parseDecimal(gradeText))}`}>
-              {parseDecimal(gradeText) >= 4.5 ? 'gut' : parseDecimal(gradeText) >= 4 ? 'genügend' : 'ungenügend'}
+              {gradeLabel(parseDecimal(gradeText))}
             </span>
           )}
         </div>
@@ -232,6 +240,11 @@ export function GradeEditor({ request, onClose }: { request: GradeRequest; onClo
           </div>
           <div className="sm:col-span-2">
             <label className="label" htmlFor="g-entry">Test verknüpfen (optional)</label>
+            {requestedTest && !fromTest && !existing && (
+              <p className="mb-1 rounded-xl bg-amber-100 p-2 text-xs text-amber-900 dark:bg-amber-950 dark:text-amber-200">
+                „{requestedTest.title}“ ist erst am {formatDate(requestedTest.date)} – verknüpfen geht erst nach dem Test.
+              </p>
+            )}
             <select
               id="g-entry"
               className="input"
@@ -248,7 +261,7 @@ export function GradeEditor({ request, onClose }: { request: GradeRequest; onClo
               ))}
             </select>
             {linkableTests.length === 0 && (
-              <p className="muted mt-1 text-xs">Für dieses Fach gibt es keinen Test ohne Note im Kalender.</p>
+              <p className="muted mt-1 text-xs">Für dieses Fach gibt es keinen vergangenen Test ohne Note im Kalender.</p>
             )}
           </div>
         </div>

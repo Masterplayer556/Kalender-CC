@@ -120,6 +120,7 @@
     radial-gradient(90% 70% at 70% 120%, rgb(255 170 90 / 0.35), transparent 70%),
     var(--hero);
   /* Noten-Chips auf dem Verlauf: immer die hellen Farben, sonst sind sie im Dunkelmodus kaum lesbar */
+  --great-bg: #15803d; --great-fg: #ffffff;
   --good-bg: #dcfce7; --good-fg: #166534;
   --ok-bg: #fef3c7; --ok-fg: #92400e;
   --bad-bg: #ffe4e6; --bad-fg: #9f1239;
