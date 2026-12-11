@@ -40,7 +40,7 @@ describe('Notenrechner (Oberfläche)', () => {
 
   it('rechnet mit allen geplanten Tests', () => {
     renderCalc([test('a', '2026-12-01'), test('b', '2026-12-15')])
-    expect(screen.getByText(/Geplant bis Semesterende: 2 Tests/)).toBeTruthy()
+    expect(screen.getByText(/Geplant bis Schuljahresende: 2 Tests/)).toBeTruthy()
     // (9 + 2x) / 4 = 4.75 → x = 5
     expect(screen.getByText(/In den 2 Tests je mindestens/).textContent).toContain('5')
   })

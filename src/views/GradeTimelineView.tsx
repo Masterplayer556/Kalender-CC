@@ -128,7 +128,7 @@ export function GradeTimelineView({ onOpenGrade, onBack }: { onOpenGrade: (req: 
           <select
             className="input w-auto! font-semibold"
             value={semester}
-            aria-label="Semester"
+            aria-label="Schuljahr"
             onChange={(e) => setPref('gradeSemester', semesterChoice(e.target.value, current.key))}
           >
             {semesterOptions.map(([key, label]) => (

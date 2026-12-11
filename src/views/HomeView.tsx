@@ -172,7 +172,7 @@ export function HomeView({
             )}
           </div>
           {overall === null ? (
-            <p className="muted mt-auto text-sm">{gradesMissing ? 'Noten sind noch nicht eingerichtet.' : 'Noch keine Noten in diesem Semester.'}</p>
+            <p className="muted mt-auto text-sm">{gradesMissing ? 'Noten sind noch nicht eingerichtet.' : 'Noch keine Noten in diesem Schuljahr.'}</p>
           ) : (
             <>
               {trend.length > 1 && (

@@ -65,18 +65,18 @@ describe('Notenrechner: Welche Note brauche ich?', () => {
 
 describe('Semester', () => {
   it('August–Dezember: 1. Semester des neuen Schuljahrs', () => {
-    expect(semesterOf('2026-08-17')).toEqual({ key: '2026-1', label: '2026/27 · 1. Semester' })
-    expect(semesterOf('2026-12-20')).toEqual({ key: '2026-1', label: '2026/27 · 1. Semester' })
+    expect(semesterOf('2026-08-17')).toEqual({ key: '2026-1', label: '2026/27 · 1. Schuljahr' })
+    expect(semesterOf('2026-12-20')).toEqual({ key: '2026-1', label: '2026/27 · 1. Schuljahr' })
   })
   it('Januar gehört noch zum 1. Semester', () => {
     expect(semesterOf('2027-01-25').key).toBe('2026-1')
   })
   it('Februar–Juli: 2. Semester', () => {
     expect(semesterOf('2027-02-01').key).toBe('2026-2')
-    expect(semesterOf('2027-07-05')).toEqual({ key: '2026-2', label: '2026/27 · 2. Semester' })
+    expect(semesterOf('2027-07-05')).toEqual({ key: '2026-2', label: '2026/27 · 2. Schuljahr' })
   })
   it('Jahrhundertwechsel-Format', () => {
-    expect(semesterOf('2099-09-01').label).toBe('2099/00 · 1. Semester')
+    expect(semesterOf('2099-09-01').label).toBe('2099/00 · 1. Schuljahr')
   })
 })
 
@@ -108,8 +108,8 @@ describe('Gespeicherte Semester-Auswahl', () => {
 
 describe('semesterLabel', () => {
   it('beschriftet die gewählte Semester-Auswahl', () => {
-    expect(semesterLabel('2026-1')).toBe('2026/27 · 1. Semester')
-    expect(semesterLabel('2025-2')).toBe('2025/26 · 2. Semester')
+    expect(semesterLabel('2026-1')).toBe('2026/27 · 1. Schuljahr')
+    expect(semesterLabel('2025-2')).toBe('2025/26 · 2. Schuljahr')
     expect(semesterLabel(ALL_SEMESTERS)).toBe('Alle Noten')
   })
 })

@@ -28,7 +28,7 @@ function Change({ value }: { value: number }) {
   return (
     <span
       className={`grade-badge rounded-(--r-chip) px-1.5 py-0.5 text-[11px] font-bold whitespace-nowrap ${value > 0 ? 'grade-good' : 'grade-bad'}`}
-      title="Ja im Vergleich zum letzten Semester"
+      title="Ja im Vergleich zum letzten Schuljahr"
     >
       {value > 0 ? '▲' : '▼'} {Math.abs(value)}
     </span>
@@ -97,7 +97,7 @@ export function BmSection({ semester, semesterLabel, index }: { semester: string
               )}
               <span className="muted text-xs">
                 {totals.no} Nein · {totals.open} offen
-                {hasPrev && ` · letztes Semester ${prevTotals.yes} Ja`}
+                {hasPrev && ` · letztes Schuljahr ${prevTotals.yes} Ja`}
               </span>
             </div>
           </div>
