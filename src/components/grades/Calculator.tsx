@@ -58,7 +58,7 @@ export function Calculator({ grades, initialTarget, planned }: { grades: Weighte
       {planned.length > 0 && (
         <div className={`border-t border-(--line) pt-3 ${text}`}>
           <div className="font-semibold">
-            {planned.length === 1 ? 'Geplant bis Semesterende: 1 Test' : `Geplant bis Semesterende: ${planned.length} Tests`}
+            {planned.length === 1 ? 'Geplant bis Schuljahresende: 1 Test' : `Geplant bis Schuljahresende: ${planned.length} Tests`}
           </div>
           <ul className="muted mt-1 text-sm">
             {planned.map((e) => (

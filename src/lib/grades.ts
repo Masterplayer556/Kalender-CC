@@ -84,7 +84,7 @@ export function semesterLabel(key: string): string {
   if (key === ALL_SEMESTERS) return 'Alle Noten'
   const [year, half] = key.split('-').map(Number)
   const next = String((year + 1) % 100).padStart(2, '0')
-  return `${year}/${next} · ${half}. Semester`
+  return `${year}/${next} · ${half}. Schuljahr`
 }
 
 /** Zeitraum eines Semesters: "2026-1" → 01.08.2026–31.01.2027, "2026-2" → 01.02.2027–31.07.2027 */
