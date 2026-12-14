@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { smoothPath } from '../src/components/GradeChart'
+import { overallTrend, runningAverage, type TrendPoint } from '../src/lib/gradeStats'
 
 /** Alle y-Werte der Bézier-Segmente (fein abgetastet). */
 function sampleY(d: string): { seg: number; y: number }[] {
@@ -32,6 +33,33 @@ describe('smoothPath', () => {
       const hi = Math.max(pts[seg][1], pts[seg + 1][1]) + 1e-9
       expect(y).toBeGreaterThanOrEqual(lo)
       expect(y).toBeLessThanOrEqual(hi)
+    }
+  })
+  it('bleibt bei zufälligen Fach- und Gesamtverläufen immer zwischen den Punkten', () => {
+    let seed = 1
+    const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647
+    const day = (n: number) => new Date(Date.UTC(2026, 7, 15 + n)).toISOString().slice(0, 10)
+    const check = (line: TrendPoint[]) => {
+      if (line.length < 3) return
+      // Pixel wie im Graph: 320 px breit, Notenachse 1–6 auf 120 px
+      const t0 = Date.parse(line[0].date)
+      const span = Date.parse(line[line.length - 1].date) - t0
+      const pts = line.map((p) => [((Date.parse(p.date) - t0) / span) * 320, ((6 - p.value) / 5) * 120] as [number, number])
+      for (const { seg, y } of sampleY(smoothPath(pts))) {
+        expect(y).toBeGreaterThanOrEqual(Math.min(pts[seg][1], pts[seg + 1][1]) - 1e-6)
+        expect(y).toBeLessThanOrEqual(Math.max(pts[seg][1], pts[seg + 1][1]) + 1e-6)
+      }
+    }
+    for (let run = 0; run < 300; run++) {
+      const subjects = 1 + Math.floor(rnd() * 8)
+      const grades = Array.from({ length: 3 + Math.floor(rnd() * 25) }, () => ({
+        subject_id: 's' + Math.floor(rnd() * subjects),
+        date: day(Math.floor(rnd() * 140)),
+        grade: Math.round((1 + rnd() * 5) * 4) / 4,
+        weight: [0.5, 1, 1, 2][Math.floor(rnd() * 4)],
+      }))
+      check(runningAverage(grades.filter((g) => g.subject_id === 's0')))
+      check(overallTrend(grades))
     }
   })
 })
