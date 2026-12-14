@@ -34,8 +34,13 @@ function useWidth<T extends HTMLElement>() {
   return [ref, width] as const
 }
 
-/** Weiche Kurve ohne Überschwinger (monotone kubische Interpolation nach Fritsch–Carlson). */
-function smoothPath(pts: [number, number][]): string {
+/**
+ * Weiche Kurve ohne Überschwinger: monotone kubische Interpolation (Steffen-Verfahren, wie
+ * d3.curveMonotoneX). Die Steigung an jedem Punkt ist auf das Doppelte der flacheren
+ * Nachbarsteigung begrenzt – so bleibt die Kurve zwischen zwei Punkten immer zwischen
+ * deren Werten, auch wenn zwei Noten nur einen Tag auseinander liegen.
+ */
+export function smoothPath(pts: [number, number][]): string {
   if (pts.length < 3) return pts.map(([x, y], i) => `${i ? 'L' : 'M'}${x},${y}`).join(' ')
   const n = pts.length
   const dx = pts.slice(1).map((p, i) => p[0] - pts[i][0])
@@ -43,7 +48,11 @@ function smoothPath(pts: [number, number][]): string {
   const m = pts.map((_, i) => {
     if (i === 0) return slope[0]
     if (i === n - 1) return slope[n - 2]
-    return slope[i - 1] * slope[i] <= 0 ? 0 : (slope[i - 1] + slope[i]) / 2
+    const s0 = slope[i - 1]
+    const s1 = slope[i]
+    if (s0 * s1 <= 0) return 0 // Hoch- oder Tiefpunkt: flach
+    const p = (s0 * dx[i] + s1 * dx[i - 1]) / (dx[i - 1] + dx[i] || 1)
+    return Math.sign(s0) * 2 * Math.min(Math.abs(s0), Math.abs(s1), Math.abs(p) / 2)
   })
   let d = `M${pts[0][0]},${pts[0][1]}`
   for (let i = 0; i < n - 1; i++) {
