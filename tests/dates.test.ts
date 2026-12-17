@@ -144,3 +144,14 @@ describe('Endzeit 24:00', () => {
     expect(blockEndTime(starts, localToIso('2026-11-26', '23:45'))).toBe('23:45')
   })
 })
+
+describe('Lernzeit in der Nacht der Zeitumstellung', () => {
+  it('behält die Dauer, wenn es die Startzeit nicht gibt (02:00 am 28.03.2027)', async () => {
+    const { blockRows } = await import('../src/data/api/entries')
+    const [row] = blockRows([{ date: '2027-03-28', start: '02:00', end: '03:00', done: false }])
+    const start = isoToLocal(row.starts_at).time
+    const end = blockEndTime(row.starts_at, row.ends_at)
+    expect([start, end]).toEqual(['03:00', '04:00'])
+    expect(timeToMinutes(end) > timeToMinutes(start)).toBe(true)
+  })
+})

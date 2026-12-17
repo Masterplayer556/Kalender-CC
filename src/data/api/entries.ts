@@ -1,7 +1,7 @@
 // Einträge und Lernzeiten: speichern (Migration 012: in einem Schritt), löschen, wiederherstellen, abhaken.
 
 import { supabase } from '../../lib/supabase'
-import { localToIso } from '../../lib/dates'
+import { localToIso, timeToMinutes } from '../../lib/dates'
 import { addAttachment, deleteAttachments } from './attachments'
 import type { Attachment, Entry, EntryInput, PendingAttachment, StudyBlock, StudyBlockInput } from '../../types'
 
@@ -12,12 +12,16 @@ const GONE_MESSAGE = 'Diesen Eintrag gibt es nicht mehr – er wurde wohl auf ei
 
 /** Lernzeiten aus dem Formular als Zeilen (neue bekommen hier ihre id) */
 export function blockRows(blocks: StudyBlockInput[]): { id: string; starts_at: string; ends_at: string; done: boolean }[] {
-  return blocks.map((b) => ({
-    id: b.id ?? crypto.randomUUID(),
-    starts_at: localToIso(b.date, b.start),
-    ends_at: localToIso(b.date, b.end),
-    done: b.done,
-  }))
+  return blocks.map((b) => {
+    const starts_at = localToIso(b.date, b.start)
+    let ends_at = localToIso(b.date, b.end)
+    // In der Nacht der Zeitumstellung gibt es 02:00–02:59 nicht: 02:00 wird 03:00, und 02:00–03:00 hätte
+    // keine Dauer mehr (danach liesse sich der Eintrag nicht mehr speichern). Dann die Dauer behalten.
+    if (Date.parse(ends_at) <= Date.parse(starts_at)) {
+      ends_at = new Date(Date.parse(starts_at) + (timeToMinutes(b.end) - timeToMinutes(b.start)) * 60_000).toISOString()
+    }
+    return { id: b.id ?? crypto.randomUUID(), starts_at, ends_at, done: b.done }
+  })
 }
 
 /**
