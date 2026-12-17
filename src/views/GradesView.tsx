@@ -26,6 +26,7 @@ import {
 } from '../lib/grades'
 import { overallTrend, trendDelta } from '../lib/gradeStats'
 import { OVERALL, asTargets, plannedTests, withTarget } from '../lib/targets'
+import type { Entry } from '../types'
 
 const ALL = ALL_SEMESTERS
 
@@ -72,11 +73,20 @@ export function GradesView({
   const trend = overallTrend(visible)
   const delta = trendDelta(trend, addDays(today, -30))
 
-  // Tests im Kalender, die bis zum Ende des gewählten Semesters noch kommen und noch keine Note haben
+  // Planen (Ziele, Rechner, geplante Tests) geht nur fürs laufende oder ein kommendes Halbjahr.
+  // "Alle Noten" plant mit dem aktuellen Halbjahr; ein vergangenes ist abgeschlossen.
+  const planSemester = semester === ALL ? current.key : semester
+  const [planStart, planEnd] = semesterRange(planSemester)
+  const planning = planEnd >= today
+  // Tests im Kalender, die bis zum Ende dieses Halbjahrs noch kommen und noch keine Note haben
   const planned = useMemo(
-    () => plannedTests(entries, new Set(gradesByEntry.keys()), today, semesterRange(semester === ALL ? current.key : semester)[1]),
-    [entries, gradesByEntry, today, semester, current.key],
+    () =>
+      planning
+        ? plannedTests(entries, new Set(gradesByEntry.keys()), planStart > today ? planStart : today, planEnd)
+        : new Map<string, Entry[]>(),
+    [entries, gradesByEntry, today, planning, planStart, planEnd],
   )
+  const planBySubject = semester === ALL ? groupBySubject(gradesInSemester(grades, current.key)) : bySubject
 
   // Gemeinsame Zeitachse für alle Fach-Graphen: von der ersten Note bis heute (höchstens Semesterende)
   const range = useMemo((): [DateKey, DateKey] | undefined => {
@@ -235,6 +245,8 @@ export function GradesView({
               index={i + 1}
               target={targets[s.id]}
               planned={planned.get(s.id) ?? []}
+              planGrades={planning ? (planBySubject.get(s.id) ?? null) : null}
+              planScope={semester === ALL ? current.label : undefined}
               onTarget={(v) => setTarget(s.id, v)}
               onOpenGrade={onOpenGrade}
             />

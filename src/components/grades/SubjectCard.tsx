@@ -21,12 +21,18 @@ export function SubjectCard({
   index,
   target,
   planned,
+  planGrades,
+  planScope,
   onTarget,
   onOpenGrade,
 }: {
   subject: Subject
   grades: Grade[]
   planned: Entry[]
+  /** Noten, mit denen Ziel und Rechner rechnen (null = abgeschlossenes Halbjahr: nichts mehr zu planen) */
+  planGrades: Grade[] | null
+  /** Bei "Alle Noten": für welches Halbjahr Ziel und Rechner gelten */
+  planScope?: string
   range: [DateKey, DateKey] | undefined
   index: number
   target: number | undefined
@@ -52,7 +58,7 @@ export function SubjectCard({
   // Kommen laut Kalender noch mehrere Tests, gilt die nötige Note für jeden davon
   const upcoming = Math.max(1, planned.length)
   const next = upcoming > 1 ? `nächste ${upcoming} Tests je` : 'nächste Prüfung'
-  const status = target ? targetStatus(grades, target, upcoming) : null
+  const status = target && planGrades ? targetStatus(planGrades, target, upcoming) : null
 
   return (
     <li className="tile tile-in flex min-w-0 flex-col p-4 md:p-5" style={{ '--i': index } as CSSProperties}>
@@ -121,16 +127,18 @@ export function SubjectCard({
         <span>tiefste {formatGrade(worst)}</span>
       </div>
 
-      <div className="mt-3 grid grid-cols-3 gap-2">
+      <div className={`mt-3 grid gap-2 ${planGrades ? 'grid-cols-3' : 'grid-cols-2'}`}>
         <button className="btn-secondary px-2 text-sm" disabled={!online} onClick={() => onOpenGrade({ subjectId: subject.id })}>
           <Icon name="plus" className="h-4 w-4" /> Note
         </button>
         <button className="btn-secondary px-2 text-sm" aria-expanded={showList} onClick={() => setShowList(!showList)}>
           Liste
         </button>
-        <button className="btn-secondary px-2 text-sm" aria-expanded={showCalc} onClick={() => setShowCalc(!showCalc)}>
-          <Icon name="calc" className="h-4 w-4" /> Rechner
-        </button>
+        {planGrades && (
+          <button className="btn-secondary px-2 text-sm" aria-expanded={showCalc} onClick={() => setShowCalc(!showCalc)}>
+            <Icon name="calc" className="h-4 w-4" /> Rechner
+          </button>
+        )}
       </div>
 
       {showList && (
@@ -151,7 +159,9 @@ export function SubjectCard({
         </ul>
       )}
       {/* key: Neues Ziel im Chip → Rechner startet mit diesem Ziel (er übernimmt es sonst nur beim Öffnen) */}
-      {showCalc && <Calculator key={target ?? 'kein Ziel'} grades={grades} initialTarget={target} planned={planned} />}
+      {showCalc && planGrades && (
+        <Calculator key={target ?? 'kein Ziel'} grades={planGrades} initialTarget={target} planned={planned} scope={planScope} />
+      )}
     </li>
   )
 }

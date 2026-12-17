@@ -5,7 +5,18 @@ import { whatIf } from '../../lib/targets'
 import type { Entry } from '../../types'
 
 /** Notenrechner für ein Fach: "Welche Note brauche ich?" – auch für die geplanten Tests – und "Was wäre, wenn …" */
-export function Calculator({ grades, initialTarget, planned }: { grades: Weighted[]; initialTarget?: number; planned: Entry[] }) {
+export function Calculator({
+  grades,
+  initialTarget,
+  planned,
+  scope,
+}: {
+  grades: Weighted[]
+  initialTarget?: number
+  planned: Entry[]
+  /** Bei "Alle Noten": Halbjahr, mit dessen Noten gerechnet wird */
+  scope?: string
+}) {
   const [targetText, setTargetText] = useState(String(initialTarget ?? 4.5))
   const [weightText, setWeightText] = useState('1')
   const [forReport, setForReport] = useState(true)
@@ -31,6 +42,7 @@ export function Calculator({ grades, initialTarget, planned }: { grades: Weighte
 
   return (
     <div className="tile-2 mt-3 space-y-3 p-4">
+      {scope && <p className="muted text-xs font-semibold">Rechnet mit den Noten von {scope}.</p>}
       <div className="flex flex-wrap items-end gap-3">
         <label className="text-sm">
           <span className="label">Ziel</span>
