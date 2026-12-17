@@ -92,6 +92,16 @@ begin
   -- Server neuer als die Offline-Änderung → stale
   res := public.save_entry('10000000-0000-0000-0000-000000000001', false, '{"title":"Alt","category":"test","date":"2026-12-01"}', '[]', '{}', now() - interval '1 hour');
   if res <> 'stale' then raise exception 'save_entry stale erwartet, war %', res; end if;
+  -- Ein anderes Gerät hakt die Lernzeit ab; das Formular kennt sie noch offen und speichert (016)
+  update public.study_blocks set done = true where id = '20000000-0000-0000-0000-000000000001';
+  res := public.save_entry('10000000-0000-0000-0000-000000000001', false, '{"title":"Neu","category":"test","date":"2026-12-01"}',
+    '[{"id":"20000000-0000-0000-0000-000000000001","starts_at":"2026-11-30T17:00:00Z","ends_at":"2026-11-30T18:00:00Z","done":false}]');
+  if not (select done from public.study_blocks where id = '20000000-0000-0000-0000-000000000001') then
+    raise exception 'save_entry macht den Haken einer Lernzeit rückgängig';
+  end if;
+  if (select starts_at from public.study_blocks where id = '20000000-0000-0000-0000-000000000001') <> '2026-11-30T17:00:00Z' then
+    raise exception 'save_entry verschiebt die Lernzeit nicht';
+  end if;
 end $$;
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-00000000000b', true);
 do $$
