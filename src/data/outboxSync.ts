@@ -10,13 +10,17 @@ import { conflictThreshold, type OutboxOp } from '../lib/outbox'
 export async function sendOutboxOp(op: OutboxOp): Promise<boolean> {
   const notAfter = conflictThreshold(op)
   if (op.kind === 'saveEntry') {
-    const result = await api.saveEntryRows(
-      { id: op.id, create: op.create },
-      op.entry,
-      op.blocks,
-      op.removedBlockIds,
-      op.create ? undefined : notAfter,
-    )
+    const send = (entry: typeof op.entry) =>
+      api.saveEntryRows({ id: op.id, create: op.create }, entry, op.blocks, op.removedBlockIds, op.create ? undefined : notAfter)
+    let result: Awaited<ReturnType<typeof send>>
+    try {
+      result = await send(op.entry)
+    } catch (err) {
+      // 23503 = Fremdschlüssel fehlt: Das Fach wurde inzwischen (auf einem anderen Gerät) gelöscht.
+      // Den Eintrag dann ohne Fach speichern statt ihn samt Offline-Arbeit zu verwerfen.
+      if ((err as { code?: unknown } | null)?.code !== '23503' || !op.entry.subject_id) throw err
+      result = await send({ ...op.entry, subject_id: null })
+    }
     return result === 'saved'
   }
   return api.setDoneIfUnchanged(op.kind === 'entryDone' ? 'entries' : 'study_blocks', op.id, op.done, notAfter)
