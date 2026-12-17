@@ -48,6 +48,10 @@ export function EntryEditor({
   // Nach "Duplizieren" zeigt das Formular eine Kopie, die als neuer Eintrag gespeichert wird.
   const [isCopy, setIsCopy] = useState(false)
   const editingId = existing && !isCopy ? existing.id : null
+  // Geöffnet für einen bestehenden Eintrag, der inzwischen weg ist (z. B. auf einem anderen Gerät gelöscht):
+  // Das Formular darf ihn dann nicht still als neuen Eintrag wieder anlegen.
+  const [openedExisting] = useState(() => Boolean(existing))
+  const gone = openedExisting && !existing
   // id eines neuen Eintrags (bzw. der Kopie) steht schon vor dem Speichern fest: Schlägt das Speichern
   // halb fehl und man tippt nochmals auf "Speichern", entsteht kein zweiter Eintrag.
   const [newId, setNewId] = useState(() => crypto.randomUUID())
@@ -124,6 +128,7 @@ export function EntryEditor({
 
   async function handleSave(e: FormEvent) {
     e.preventDefault()
+    if (gone) return
     const problem = validate()
     if (problem) return setError(problem)
     setSaving(true)
@@ -214,7 +219,7 @@ export function EntryEditor({
 
   return (
     <Modal
-      title={isCopy ? 'Kopie bearbeiten' : existing ? 'Eintrag bearbeiten' : 'Neuer Eintrag'}
+      title={isCopy ? 'Kopie bearbeiten' : existing || gone ? 'Eintrag bearbeiten' : 'Neuer Eintrag'}
       eyebrow={[CATEGORIES[category].label, subjects.find((s) => s.id === subjectId)?.name].filter(Boolean).join(' · ')}
       icon={CATEGORIES[category].icon}
       wide
@@ -236,7 +241,7 @@ export function EntryEditor({
           <button type="button" className="btn-secondary" onClick={onClose} disabled={saving}>
             Abbrechen
           </button>
-          <button type="submit" form="entry-form" className="btn-primary" disabled={readOnly}>
+          <button type="submit" form="entry-form" className="btn-primary" disabled={readOnly || gone}>
             {uploading ? 'Lädt hoch …' : saving ? 'Speichert …' : 'Speichern'}
           </button>
         </>
@@ -246,6 +251,11 @@ export function EntryEditor({
         <p className="mb-4 rounded-xl bg-amber-100 p-3 text-sm text-amber-900 dark:bg-amber-950 dark:text-amber-200">
           Offline – deine Änderungen werden gespeichert, sobald du wieder online bist. Anhänge, Löschen, Duplizieren und
           Noten gehen nur mit Internet.
+        </p>
+      )}
+      {gone && (
+        <p role="alert" className="mb-4 rounded-xl bg-red-50 p-3 text-sm text-red-900 dark:bg-red-950 dark:text-red-200">
+          Dieser Eintrag wurde inzwischen gelöscht (z. B. auf einem anderen Gerät). Speichern geht nicht mehr – schliesse das Formular.
         </p>
       )}
       {isCopy && (
