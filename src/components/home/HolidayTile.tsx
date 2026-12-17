@@ -91,14 +91,7 @@ export function HolidayTile({ today, onOpenPeriod }: { today: DateKey; onOpenPer
                 </div>
               )}
               <div className="mt-auto pt-4">
-                <div className="num text-5xl md:text-[64px]"><Countdown days={holiday.daysUntil} delay={80} /></div>
-                <div className="mt-1 leading-tight font-bold">
-                  <span className="serif text-[1.3em]">{holiday.daysUntil === 1 ? 'Tag bis' : 'Tage bis'}</span> {holiday.period.name}
-                </div>
-                {weeksAndDays(holiday.daysUntil) && <div className="text-sm font-semibold opacity-85">= {weeksAndDays(holiday.daysUntil)}</div>}
-                <div className="muted text-sm">
-                  noch {holiday.schoolDays} {holiday.schoolDays === 1 ? 'Schultag' : 'Schultage'}
-                </div>
+                <UpcomingDays daysUntil={holiday.daysUntil} schoolDays={holiday.schoolDays} name={holiday.period.name} at={target?.at ?? null} />
                 {ferienProgress !== null && (
                   <div className="sun-track mt-4 mr-2" role="img" aria-label={`${Math.round(ferienProgress * 100)} % der Zeit seit den letzten Ferien`}>
                     <span style={{ width: `${Math.min(100, Math.max(4, ferienProgress * 100))}%` }} />
@@ -134,6 +127,36 @@ export function HolidayTile({ today, onOpenPeriod }: { today: DateKey; onOpenPer
           onClose={() => setDialog(null)}
         />
       )}
+    </>
+  )
+}
+
+/**
+ * Tage und Schultage bis zu den Ferien. Ist der eingestellte Moment schon vorbei (z. B. Freitag 15:10 nach
+ * der letzten Lektion), beginnen die Ferien gefühlt jetzt: dann kein «3 Tage bis … noch 1 Schultag» mehr
+ * neben dem «Ferien!» des Countdowns.
+ */
+export function UpcomingDays({ daysUntil, schoolDays, name, at }: { daysUntil: number; schoolDays: number; name: string; at: string | null }) {
+  const now = useSecondClock()
+  if (at && localDateTimeMs(at) <= now) {
+    return (
+      <div role="status">
+        <div className="serif text-[44px] leading-none md:text-[54px]">Ferien!</div>
+        <div className="mt-1 truncate font-bold">{name}</div>
+        <div className="muted text-sm">Schule ist aus – schöne Ferien!</div>
+      </div>
+    )
+  }
+  return (
+    <>
+      <div className="num text-5xl md:text-[64px]"><Countdown days={daysUntil} delay={80} /></div>
+      <div className="mt-1 leading-tight font-bold">
+        <span className="serif text-[1.3em]">{daysUntil === 1 ? 'Tag bis' : 'Tage bis'}</span> {name}
+      </div>
+      {weeksAndDays(daysUntil) && <div className="text-sm font-semibold opacity-85">= {weeksAndDays(daysUntil)}</div>}
+      <div className="muted text-sm">
+        noch {schoolDays} {schoolDays === 1 ? 'Schultag' : 'Schultage'}
+      </div>
     </>
   )
 }
