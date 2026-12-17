@@ -175,6 +175,31 @@ describe('Offline abhaken', () => {
     }
   })
 
+  it('Haken flackert nicht, wenn während des Speicherns geladen wird', async () => {
+    await mount()
+    let release!: () => void
+    api.setEntryDone.mockImplementationOnce(
+      (id: string, done: boolean) =>
+        new Promise<void>((resolve) => {
+          release = () => {
+            server.entries.find((r) => r.id === id)!.done = done
+            resolve()
+          }
+        }),
+    )
+    let saving!: Promise<void>
+    act(() => {
+      saving = data.setEntryDone('e1', true)
+    })
+    await act(async () => {})
+    // Ein Laden dazwischen (z. B. Realtime-Echo), bevor der Server den Haken hat
+    await act(() => data.reload())
+    expect(data.entries.find((e) => e.id === 'e1')!.done).toBe(true)
+    release()
+    await act(() => saving)
+    expect(data.entries.find((e) => e.id === 'e1')!.done).toBe(true)
+  })
+
   it('Lernzeit: gleiche Warteschlange, Tabelle study_blocks', async () => {
     online = false
     await mount()

@@ -293,6 +293,8 @@ export function DataProvider({ userId, children }: { userId: string; children: R
     },
     [outboxKey, userId],
   )
+  /** Änderungen, die gerade direkt (nicht über die Warteschlange) gesendet werden */
+  const sending = useRef<OutboxOp[]>([])
   const inflight = useRef<string | undefined>(undefined) // key der Änderung, die gerade gesendet wird
   /** Änderung in die Warteschlange stellen und sofort anzeigen */
   const queueChange = useCallback(
@@ -409,7 +411,7 @@ export function DataProvider({ userId, children }: { userId: string; children: R
           else Object.assign(s, { [k]: data[k] })
         }
         // Was noch wartet (z. B. gerade offline abgehakt), bleibt sichtbar
-        const shown = applyOutbox({ entries: s.entries, blocks: s.blocks }, readOutbox(), userId)
+        const shown = applyOutbox({ entries: s.entries, blocks: s.blocks }, [...readOutbox(), ...sending.current], userId)
         // Nur geänderte Tabellen übernehmen (Flags wie gradesMissing ändern sich ohnehin nur selten)
         if (changed('subjects', s.subjects)) setSubjects(s.subjects)
         if (changed('entries', shown.entries)) setEntries(shown.entries)
@@ -517,7 +519,15 @@ export function DataProvider({ userId, children }: { userId: string; children: R
         return
       }
       try {
-        await send()
+        // Solange die Anfrage unterwegs ist, legt jedes Laden diese Änderung über den Server-Stand – sonst
+        // setzte ein Laden dazwischen (Realtime-Echo eines anderen Hakens, Rückkehr in die App) den Haken
+        // kurz zurück, und er flackerte.
+        sending.current = [...sending.current, op]
+        try {
+          await send()
+        } finally {
+          sending.current = sending.current.filter((o) => o !== op)
+        }
       } catch (err) {
         if (canQueue && isRetryable(err)) {
           queueChange(op) // kommt später nochmals
