@@ -61,6 +61,7 @@ Eine Kalender-App für **Tests, Aufgaben und Lernzeiten**. Sie läuft im Browser
    Danach `supabase/migrations/012_save_entry.sql` (Eintrag und Lernzeiten in einem Schritt speichern – nie mehr nur halb gespeichert).
    Danach `supabase/migrations/013_study_blocks_updated_at.sql` (Lernzeiten merken sich ihre letzte Änderung – für offline abgehakte Lernzeiten).
    Danach `supabase/migrations/014_realtime.sql` (Änderungen erscheinen sofort auf allen offenen Geräten).
+   Danach `supabase/migrations/015_members.sql` (nur freigeschaltete Konten dürfen den Kalender benutzen; wer ihn schon benutzt, bleibt freigeschaltet). Ein neues Konto schaltest du im SQL Editor frei: `insert into kalender.members (user_id) values ('<id aus Authentication → Users>');`
    **Schon eingerichtet?** Dann nur die neueren Dateien ausführen, die noch fehlen. Bestehende Daten bleiben erhalten.
 4. **Schlüssel kopieren:** Klicke links unten auf **Project Settings** (Zahnrad) und dann auf **API Keys** bzw. **Data API**.
    - **Project URL** (z. B. `https://abcdefgh.supabase.co`)

@@ -69,7 +69,12 @@ end $$;
 
 -- 6. save_entry (012) funktioniert und RLS gilt: Benutzer B sieht und ändert die Einträge von A nicht
 begin;
-insert into auth.users values ('00000000-0000-0000-0000-00000000000a'), ('00000000-0000-0000-0000-00000000000b');
+insert into auth.users values ('00000000-0000-0000-0000-00000000000a'), ('00000000-0000-0000-0000-00000000000b'), ('00000000-0000-0000-0000-00000000000c');
+-- a und b sind freigeschaltet (015_members.sql), c nicht
+insert into kalender.members (user_id) values ('00000000-0000-0000-0000-00000000000a'), ('00000000-0000-0000-0000-00000000000b');
+-- Wie bei Supabase dürfen Angemeldete Dateien anlegen; was erlaubt ist, entscheiden die Regeln (RLS)
+grant select, insert, update, delete on storage.objects to authenticated;
+insert into storage.buckets (id, name) values ('attachments', 'attachments') on conflict do nothing;
 set local role authenticated;
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-00000000000a', true);
 do $$
@@ -95,6 +100,22 @@ begin
   if public.save_entry('10000000-0000-0000-0000-000000000001', false, '{"title":"Fremd","category":"test","date":"2026-12-01"}') <> 'gone' then
     raise exception 'RLS: B kann den Eintrag von A ändern';
   end if;
+end $$;
+-- 7. Nicht freigeschaltet (015_members.sql): c darf nichts anlegen, auch keine Datei – b schon
+insert into storage.objects (bucket_id, name) values ('attachments', '00000000-0000-0000-0000-00000000000b/x/datei.pdf');
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-00000000000c', true);
+do $$
+begin
+  begin
+    insert into public.subjects (name) values ('Fremd');
+    raise exception 'Nicht freigeschaltetes Konto kann Fächer anlegen';
+  exception when insufficient_privilege then null;
+  end;
+  begin
+    insert into storage.objects (bucket_id, name) values ('attachments', '00000000-0000-0000-0000-00000000000c/x/datei.pdf');
+    raise exception 'Nicht freigeschaltetes Konto kann Dateien hochladen';
+  exception when insufficient_privilege then null;
+  end;
 end $$;
 rollback;
 
