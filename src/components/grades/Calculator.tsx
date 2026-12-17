@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { formatDate } from '../../lib/dates'
-import { formatGrade, gradeClass, requiredGrade, type Weighted } from '../../lib/grades'
+import { aboveMax, atOrBelowMin, formatGrade, gradeClass, requiredGrade, type Weighted } from '../../lib/grades'
 import { whatIf } from '../../lib/targets'
 import type { Entry } from '../../types'
 
@@ -45,9 +45,9 @@ export function Calculator({ grades, initialTarget, planned }: { grades: Weighte
       </div>
       <div className={text}>
         {!valid && 'Ziel zwischen 1 und 6 und Gewicht grösser als 0 eingeben.'}
-        {valid && needed > 6 && <>Mit einer Prüfung nicht erreichbar (bräuchte {formatGrade(shown)}).</>}
-        {valid && needed <= 1 && <>Schon sicher – jede Note reicht.</>}
-        {valid && needed > 1 && needed <= 6 && (
+        {valid && aboveMax(needed) && <>Mit einer Prüfung nicht erreichbar (bräuchte {formatGrade(shown)}).</>}
+        {valid && atOrBelowMin(needed) && <>Schon sicher – jede Note reicht.</>}
+        {valid && !aboveMax(needed) && !atOrBelowMin(needed) && (
           <div className="flex items-center gap-4">
             <span className="num num-grad text-5xl">{formatGrade(shown)}</span>
             <span className="font-semibold">brauchst du mindestens in der nächsten Prüfung{goal}.</span>
@@ -69,9 +69,9 @@ export function Calculator({ grades, initialTarget, planned }: { grades: Weighte
           </ul>
           {valid && planned.length > 1 && (
             <p className="mt-2 font-semibold">
-              {neededPlanned > 6
+              {aboveMax(neededPlanned)
                 ? `Auch mit allen ${planned.length} Tests nicht erreichbar (bräuchte je ${formatGrade(ceil2(neededPlanned))}).`
-                : neededPlanned <= 1
+                : atOrBelowMin(neededPlanned)
                   ? `Mit den ${planned.length} Tests schon sicher – jede Note reicht.`
                   : <>In den {planned.length} Tests je mindestens <span className="ink-accent font-extrabold">{formatGrade(ceil2(neededPlanned))}</span> (bzw. im Schnitt){goal}.</>}
             </p>

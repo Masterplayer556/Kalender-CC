@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { plannedTests, targetStatus, whatIf } from '../src/lib/targets'
+import { aboveMax, atOrBelowMin, requiredGrade } from '../src/lib/grades'
 
 describe('targetStatus', () => {
   it('Ziel erreicht, wenn die Zeugnisnote reicht (4.8 → 5)', () => {
@@ -67,5 +68,26 @@ describe('plannedTests', () => {
   })
   it('heute zählt mit', () => {
     expect(plannedTests([t('heute', '2026-11-26', 'm')], new Set(), '2026-11-26', '2027-01-31').get('m')).toHaveLength(1)
+  })
+})
+
+describe('Rundungsfehler bei Kommazahlen', () => {
+  it('nennt ein Ziel erreichbar, wenn genau eine 6 reicht (und sicher, wenn genau eine 1 reicht)', () => {
+    // Fälle, in denen die Rechnung 6.000000000000x statt genau 6 (bzw. 1.0000…x statt 1) ergibt
+    let edges = 0
+    for (const g of [4, 4.25, 4.5, 4.7, 5, 5.5, 5.9]) for (const w of [0.25, 0.3, 0.5, 0.7, 1.5, 3]) for (const next of [0.3, 0.5, 1, 2, 3]) for (const t of [4, 4.5, 5, 5.5, 6]) {
+      const needed = requiredGrade([{ grade: g, weight: w }], t - 0.25, next)
+      const exact = Math.round(needed * 1e6) / 1e6
+      if (exact === 6 && needed !== 6) {
+        edges++
+        expect(aboveMax(needed)).toBe(false)
+      }
+      if (exact === 1 && needed !== 1) {
+        edges++
+        expect(atOrBelowMin(needed)).toBe(true)
+      }
+    }
+    expect(edges).toBeGreaterThan(0)
+    expect(aboveMax(6.0000001)).toBe(true)
   })
 })
