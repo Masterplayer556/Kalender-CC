@@ -25,7 +25,7 @@ import {
   semesterOf,
   semesterRange,
 } from '../lib/grades'
-import { overallTrend, trendDelta } from '../lib/gradeStats'
+import { overallDelta, overallTrend } from '../lib/gradeStats'
 import { OVERALL, asTargets, plannedTests, withTarget } from '../lib/targets'
 import type { Entry } from '../types'
 
@@ -75,7 +75,8 @@ export function GradesView({
   const reportGrades = withGrades.map((s) => average!.reports.get(s.id)!)
   const insufficient = reportGrades.filter((x) => x < 4).length
   const trend = overallTrend(visible)
-  const delta = trendDelta(trend, addDays(today, -30))
+  // Nur Fächer, die schon vor 30 Tagen Noten hatten: ein neues Fach ist keine Verschlechterung
+  const delta = overallDelta(visible, addDays(today, -30))
 
   // Planen (Ziele, Rechner, geplante Tests) geht nur fürs laufende oder ein kommendes Halbjahr.
   // "Alle Noten" plant mit dem aktuellen Halbjahr; ein vergangenes ist abgeschlossen.
