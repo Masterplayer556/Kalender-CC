@@ -21,6 +21,7 @@ import {
   overallAverage,
   pickSemester,
   semesterChoice,
+  semesterLabel,
   semesterOf,
   semesterRange,
 } from '../lib/grades'
@@ -50,15 +51,18 @@ export function GradesView({
   const targets = asTargets(prefs.gradeTargets)
   const setTarget = (key: string, v: number | null) => setPref('gradeTargets', withTarget(targets, key, v))
 
-  // Alle Semester, in denen es Noten gibt, plus das aktuelle – neueste zuerst
+  // Alle Semester, in denen es Noten gibt, plus das aktuelle und das gewählte (auch wenn dort keine Noten
+  // mehr sind – sonst zeigte die Auswahl ein anderes Semester, als die Seite und die BM-Kreuze benutzen)
+  // – neueste zuerst
   const semesterOptions = useMemo(() => {
     const map = new Map([[current.key, current.label]])
     for (const g of grades) {
       const s = semesterOf(g.date)
       map.set(s.key, s.label)
     }
+    if (semester !== ALL && !map.has(semester)) map.set(semester, semesterLabel(semester))
     return [...map].sort((a, b) => b[0].localeCompare(a[0]))
-  }, [grades, current.key, current.label])
+  }, [grades, current.key, current.label, semester])
 
   const visible = gradesInSemester(grades, semester)
   const bySubject = groupBySubject(visible)
