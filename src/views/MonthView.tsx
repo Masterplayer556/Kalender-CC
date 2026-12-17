@@ -6,7 +6,7 @@ import { useMemo, useState } from 'react'
 import { useData } from '../data/DataProvider'
 import { CATEGORIES, blockTerms, entryColor } from '../lib/categories'
 import { compareEntries, entryCovers, entryEnd } from '../lib/grouping'
-import { blockEndTime, addDays, daysBetween, formatDate, formatTime, formatWeekday, isoToLocal, monthGrid, todayKey, type DateKey } from '../lib/dates'
+import { blockEndTime, addDays, daysBetween, formatDate, formatLongDate, formatTime, formatWeekday, isoToLocal, monthGrid, todayKey, type DateKey } from '../lib/dates'
 import { bandLanes } from '../lib/layout'
 import { PERIOD_KINDS, comparePeriods, periodCovers } from '../lib/periods'
 import type { Entry, Period, StudyBlock } from '../types'
@@ -180,7 +180,7 @@ function FullMonth({
             <button
               key={day}
               onClick={() => onOpenDay(day)}
-              aria-label={`Tag ${day} öffnen`}
+              aria-label={dayLabel(day, dayEntries.length + multiDay.filter((e) => entryCovers(e, day)).length, studyCount, isToday)}
               className={`flex min-w-0 flex-col items-stretch gap-0.5 border-r border-b border-slate-200 p-1 text-left hover:bg-slate-50 dark:border-slate-800 dark:hover:bg-slate-900 ${
                 inMonth ? '' : 'bg-slate-50/60 text-slate-400 dark:bg-slate-900/40'
               } ${isToday ? 'month-today' : ''}`}
@@ -420,4 +420,11 @@ function CompactMonth({
       </section>
     </div>
   )
+}
+
+/** Was VoiceOver beim Tag vorliest: «Dienstag, 15.12.2026, heute: 2 Einträge, 1 Lernzeit» (statt «Tag 2026-12-15») */
+export function dayLabel(day: DateKey, entries: number, study: number, isToday: boolean): string {
+  const parts = [entries === 0 ? 'keine Einträge' : entries === 1 ? '1 Eintrag' : `${entries} Einträge`]
+  if (study > 0) parts.push(study === 1 ? '1 Lernzeit' : `${study} Lernzeiten`)
+  return `${formatLongDate(day)}${isToday ? ', heute' : ''}: ${parts.join(', ')}`
 }
