@@ -150,7 +150,8 @@ export function SubjectCard({
           ))}
         </ul>
       )}
-      {showCalc && <Calculator grades={grades} initialTarget={target} planned={planned} />}
+      {/* key: Neues Ziel im Chip → Rechner startet mit diesem Ziel (er übernimmt es sonst nur beim Öffnen) */}
+      {showCalc && <Calculator key={target ?? 'kein Ziel'} grades={grades} initialTarget={target} planned={planned} />}
     </li>
   )
 }
