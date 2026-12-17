@@ -31,6 +31,16 @@ const renderCalc = (planned: Entry[] = []) =>
   )
 
 describe('Notenrechner (Oberfläche)', () => {
+  it('rundet ein Zeugnisziel wie 4.8 auf die nächste halbe Note (5)', async () => {
+    renderCalc()
+    const target = screen.getByLabelText('Ziel')
+    await userEvent.clear(target)
+    await userEvent.type(target, '4.8')
+    // wie Ziel 5: Schnitt 4.75 → x = 5.25 (nicht 4.55 → 4.65)
+    expect(screen.getByText('5.25')).toBeTruthy()
+    expect(screen.getByText(/für eine 5 im Zeugnis/)).toBeTruthy()
+  })
+
   it('zeigt die nötige Note für die nächste Prüfung', () => {
     renderCalc()
     // Schnitt 4.5 bei 2 Noten; für 5 im Zeugnis Schnitt 4.75 → (9 + x) / 3 = 4.75 → x = 5.25

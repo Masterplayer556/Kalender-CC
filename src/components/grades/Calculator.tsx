@@ -14,11 +14,13 @@ export function Calculator({ grades, initialTarget, planned }: { grades: Weighte
   const target = Number(targetText.replace(',', '.'))
   const weight = Number(weightText.replace(',', '.'))
   const valid = target >= 1 && target <= 6 && weight > 0
+  // Im Zeugnis gibt es nur halbe Noten: Ziel 4.8 heisst also mindestens eine 5
+  const reportTarget = Math.ceil(target * 2 - 1e-9) / 2
   // Für die Zeugnisnote reicht ein Schnitt, der aufgerundet wird: 4.5 im Zeugnis ab Schnitt 4.25
-  const effectiveTarget = forReport ? target - 0.25 : target
+  const effectiveTarget = forReport ? reportTarget - 0.25 : target
   const needed = valid ? requiredGrade(grades, effectiveTarget, weight) : NaN
   const shown = ceil2(needed) // "mindestens": auf 2 Stellen aufrunden
-  const goal = forReport ? ` für eine ${formatGrade(target)} im Zeugnis` : ` für einen Schnitt von ${formatGrade(target)}`
+  const goal = forReport ? ` für eine ${formatGrade(reportTarget)} im Zeugnis` : ` für einen Schnitt von ${formatGrade(target)}`
   // Geplante Tests aus dem Kalender (je Gewicht 1): Welchen Schnitt braucht es in allen zusammen?
   const neededPlanned = valid && planned.length > 1 ? requiredGrade(grades, effectiveTarget, planned.length) : NaN
   // Was wäre, wenn: erwartete Note für die nächste Prüfung (mit dem Gewicht oben)
