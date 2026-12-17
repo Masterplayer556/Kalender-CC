@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { smoothPath } from '../src/components/GradeChart'
+import { monthTicks, smoothPath } from '../src/components/GradeChart'
 import { overallTrend, runningAverage, type TrendPoint } from '../src/lib/gradeStats'
 
 /** Alle y-Werte der Bézier-Segmente (fein abgetastet). */
@@ -61,5 +61,17 @@ describe('smoothPath', () => {
       check(runningAverage(grades.filter((g) => g.subject_id === 's0')))
       check(overallTrend(grades))
     }
+  })
+})
+
+describe('monthTicks', () => {
+  it('beschriftet die ganze Achse, ab mehr als 12 Monaten mit Jahr und ausgedünnt', () => {
+    const ticks = monthTicks('2025-08-15', '2027-03-10', 8)
+    expect(ticks[0]).toEqual({ key: '2025-09-01', text: 'Sep 25' })
+    expect(ticks.length).toBeLessThanOrEqual(8)
+    expect(ticks.at(-1)!.key > '2026-09-01').toBe(true)
+  })
+  it('ohne Jahr bei bis zu 12 Monaten', () => {
+    expect(monthTicks('2026-08-01', '2026-12-31', 10).map((t) => t.text)).toEqual(['Sep', 'Okt', 'Nov', 'Dez'])
   })
 })
