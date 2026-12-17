@@ -202,5 +202,29 @@ export async function setDoneIfUnchanged(table: 'entries' | 'study_blocks', id: 
   // 42703 = Spalte unbekannt: Lernzeiten ohne updated_at (013_study_blocks_updated_at.sql fehlt) → ohne Prüfung
   if (error?.code === '42703') ({ data, error } = await run(false))
   if (error) throw error
-  return (data ?? []).length > 0
+  if ((data ?? []).length > 0) return true
+  // Nichts geändert: Steht der Haken auf dem Server schon so? Dann kam ein früherer Versuch an (nur die
+  // Antwort ging unterwegs verloren) – kein Konflikt.
+  const { data: row, error: readError } = await supabase.from(table).select('done').eq('id', id).maybeSingle()
+  if (readError) throw readError
+  return (row as { done: boolean } | null)?.done === done
+}
+
+/**
+ * Hat der Eintrag auf dem Server schon genau diesen Stand? (Eine Offline-Speicherung kam an, nur die Antwort
+ * ging verloren – beim nächsten Versuch hiesse es sonst «auf einem anderen Gerät geändert».)
+ */
+export async function entryMatches(id: string, input: EntryInput): Promise<boolean> {
+  const { data, error } = await supabase
+    .from('entries')
+    .select('title, category, subject_id, date, end_date, start_time, end_time, notes, done, multi_grade')
+    .eq('id', id)
+    .maybeSingle()
+  if (error) throw error
+  if (!data) return false
+  const row = data as Record<keyof EntryInput, unknown>
+  const time = (t: unknown) => (typeof t === 'string' ? t.slice(0, 5) : t) // Server: "08:00:00"
+  return (Object.keys(row) as (keyof EntryInput)[]).every((k) =>
+    k === 'start_time' || k === 'end_time' ? time(row[k]) === time(input[k] ?? null) : (row[k] ?? null) === (input[k] ?? null),
+  )
 }

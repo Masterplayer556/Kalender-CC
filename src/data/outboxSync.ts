@@ -21,6 +21,7 @@ export async function sendOutboxOp(op: OutboxOp): Promise<boolean> {
       if ((err as { code?: unknown } | null)?.code !== '23503' || !op.entry.subject_id) throw err
       result = await send({ ...op.entry, subject_id: null })
     }
+    if (result === 'stale' && (await api.entryMatches(op.id, op.entry))) return true // früherer Versuch kam an
     return result === 'saved'
   }
   return api.setDoneIfUnchanged(op.kind === 'entryDone' ? 'entries' : 'study_blocks', op.id, op.done, notAfter)

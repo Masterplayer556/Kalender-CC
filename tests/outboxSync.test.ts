@@ -2,7 +2,7 @@
 import { beforeEach, expect, it, vi } from 'vitest'
 import type { SaveEntryOp } from '../src/lib/outbox'
 
-const api = vi.hoisted(() => ({ saveEntryRows: vi.fn(), setDoneIfUnchanged: vi.fn() }))
+const api = vi.hoisted(() => ({ saveEntryRows: vi.fn(), setDoneIfUnchanged: vi.fn(), entryMatches: vi.fn() }))
 vi.mock('../src/data/api', () => api)
 const { sendOutboxOp } = await import('../src/data/outboxSync')
 
@@ -17,7 +17,10 @@ const op: SaveEntryOp = {
   removedBlockIds: [],
 }
 
-beforeEach(() => api.saveEntryRows.mockReset())
+beforeEach(() => {
+  api.saveEntryRows.mockReset()
+  api.entryMatches.mockReset()
+})
 
 it('speichert ohne Fach, wenn das Fach inzwischen gelöscht wurde', async () => {
   api.saveEntryRows
@@ -32,4 +35,14 @@ it('gibt andere Fehler weiter', async () => {
   api.saveEntryRows.mockRejectedValueOnce(Object.assign(new Error('kaputt'), { code: '23514' }))
   await expect(sendOutboxOp(op)).rejects.toThrow('kaputt')
   expect(api.saveEntryRows).toHaveBeenCalledTimes(1)
+})
+
+it('meldet keinen Konflikt, wenn ein früherer Versuch schon ankam (Antwort verloren)', async () => {
+  const edit = { ...op, create: false }
+  api.saveEntryRows.mockResolvedValueOnce('stale')
+  api.entryMatches.mockResolvedValueOnce(true)
+  expect(await sendOutboxOp(edit)).toBe(true)
+  api.saveEntryRows.mockResolvedValueOnce('stale')
+  api.entryMatches.mockResolvedValueOnce(false)
+  expect(await sendOutboxOp(edit)).toBe(false) // wirklich anderswo geändert
 })
