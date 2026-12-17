@@ -19,7 +19,7 @@ import * as api from './api'
 import { outboxNotice, sendOutboxOp } from './outboxSync'
 import { useOnline } from './useOnline'
 import { useRealtime, type RealtimeTable } from './useRealtime'
-import { loadPref, loadSnapshot, savePref, saveSnapshot } from '../lib/cache'
+import { clearSnapshot, loadPref, loadSnapshot, savePref, saveSnapshot } from '../lib/cache'
 import { applyOutbox, asOutbox, dequeue, enqueue as enqueueOp, isRetryable, type OutboxOp } from '../lib/outbox'
 import { asQueue, dueItems, enqueue, type PurgeItem } from '../lib/purge'
 import { shouldReloadOnReturn } from '../lib/refresh'
@@ -55,6 +55,12 @@ import type {
   StudyBlockInput,
   Subject,
 } from '../types'
+
+/**
+ * Offline-Warteschlangen, die sich nicht speichern liessen (Gerätespeicher voll), pro Schlüssel. Sonst wäre die
+ * Änderung beim nächsten Lesen still weg (und der Zähler zeigte sie trotzdem als wartend).
+ */
+const outboxInMemory = new Map<string, OutboxOp[]>()
 
 interface DataValue {
   subjects: Subject[]
@@ -146,7 +152,7 @@ export function DataProvider({ userId, children }: { userId: string; children: R
   const cached = useMemo(() => loadSnapshot(userId), [userId])
   // Offline-Warteschlange: liegt im localStorage, übersteht also das Schliessen der App
   const outboxKey = `outbox:${userId}`
-  const readOutbox = useCallback(() => asOutbox(loadPref(outboxKey, [])), [outboxKey])
+  const readOutbox = useCallback(() => outboxInMemory.get(outboxKey) ?? asOutbox(loadPref(outboxKey, [])), [outboxKey])
   // Beim Start: Daten aus dem Cache plus die noch wartenden Offline-Änderungen
   const initial = useMemo(
     () => applyOutbox({ entries: cached?.entries ?? [], blocks: cached?.blocks ?? [] }, readOutbox(), userId),
@@ -263,10 +269,20 @@ export function DataProvider({ userId, children }: { userId: string; children: R
   // --- Offline-Warteschlange für Einträge und Lernzeiten (lib/outbox.ts) ---
   const writeOutbox = useCallback(
     (queue: OutboxOp[]) => {
-      savePref(outboxKey, queue)
+      let saved = savePref(outboxKey, queue)
+      if (!saved) {
+        // Speicher voll: Platz schaffen. Die Offline-Kopie der Daten lässt sich neu laden, die Änderung nicht.
+        clearSnapshot(userId)
+        saved = savePref(outboxKey, queue)
+      }
+      if (saved) outboxInMemory.delete(outboxKey)
+      else outboxInMemory.set(outboxKey, queue)
+      if (!saved && queue.length > 0) {
+        setSyncNotice('Der Speicher auf diesem Gerät ist voll: Offline-Änderungen gehen verloren, wenn du die App schliesst, bevor sie hochgeladen sind.')
+      }
       setPendingChanges(queue.length)
     },
-    [outboxKey],
+    [outboxKey, userId],
   )
   const inflight = useRef<string | undefined>(undefined) // key der Änderung, die gerade gesendet wird
   /** Änderung in die Warteschlange stellen und sofort anzeigen */

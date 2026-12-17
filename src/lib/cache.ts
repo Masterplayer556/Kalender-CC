@@ -60,11 +60,13 @@ export function loadPref<T>(name: string, fallback: T): T {
   }
 }
 
-export function savePref(name: string, value: unknown): void {
+/** Speichert eine Einstellung. false = ging nicht (Speicher voll oder gesperrt). */
+export function savePref(name: string, value: unknown): boolean {
   try {
     localStorage.setItem(`kalender-pref:${name}`, JSON.stringify(value))
+    return true
   } catch {
-    /* ignorieren */
+    return false
   }
 }
 

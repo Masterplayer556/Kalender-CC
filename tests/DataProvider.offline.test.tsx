@@ -125,6 +125,27 @@ describe('Offline abhaken', () => {
     expect(data.syncNotice).toBeNull()
   })
 
+  it('Gerätespeicher voll: Änderung bleibt im Speicher der App, wird nachgeschickt, mit Hinweis', async () => {
+    online = false
+    await mount()
+    const setItem = Storage.prototype.setItem
+    const full = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(function (this: Storage, k: string, v: string) {
+      if (k.startsWith('kalender-pref:outbox')) throw new DOMException('voll', 'QuotaExceededError')
+      return setItem.call(this, k, v)
+    })
+    try {
+      await act(() => data.setEntryDone('e1', true))
+      expect(data.pendingChanges).toBe(1)
+      expect(data.syncNotice).toMatch(/Speicher auf diesem Gerät ist voll/)
+      await goOnline()
+      await waitFor(() => expect(data.pendingChanges).toBe(0))
+      expect(api.setDoneIfUnchanged).toHaveBeenCalledTimes(1)
+      expect(server.entries[0].done).toBe(true)
+    } finally {
+      full.mockRestore()
+    }
+  })
+
   it('Lernzeit: gleiche Warteschlange, Tabelle study_blocks', async () => {
     online = false
     await mount()
