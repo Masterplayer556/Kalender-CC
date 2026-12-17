@@ -3,14 +3,15 @@ import { expect, it, vi } from 'vitest'
 
 const db = vi.hoisted(() => ({ updated: [] as { id: string }[], serverDone: true as boolean | null }))
 vi.mock('../src/lib/supabase', () => {
-  const chain = (result: () => unknown) => {
-    const q: Record<string, unknown> = {}
-    for (const m of ['update', 'eq', 'lte', 'select']) q[m] = () => q
-    q.then = (ok: (v: unknown) => unknown) => Promise.resolve(result()).then(ok)
-    q.maybeSingle = async () => ({ data: db.serverDone === null ? null : { done: db.serverDone }, error: null })
-    return q
-  }
-  return { supabase: { from: () => chain(() => ({ data: db.updated, error: null })) } }
+  // update(...).eq(...).lte(...).select('id') → geänderte Zeilen; select('done').eq(...).maybeSingle() → Server-Stand
+  const write: Record<string, unknown> = {}
+  write.eq = () => write
+  write.lte = () => write
+  write.select = async () => ({ data: db.updated, error: null })
+  const read: Record<string, unknown> = {}
+  read.eq = () => read
+  read.maybeSingle = async () => ({ data: db.serverDone === null ? null : { done: db.serverDone }, error: null })
+  return { supabase: { from: () => ({ update: () => write, select: () => read }) } }
 })
 const { setDoneIfUnchanged } = await import('../src/data/api/entries')
 
