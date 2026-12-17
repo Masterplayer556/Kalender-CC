@@ -38,6 +38,9 @@ const minutesOfDay = (ms: number) => {
   return d.getHours() * 60 + d.getMinutes()
 }
 
+/** iPhone-Woche: so viele ganztägige Zeilen pro Tag, dann «+N» */
+const ALL_DAY_SHOWN = 2
+
 export function TimeGrid({
   days,
   entries,
@@ -149,9 +152,18 @@ export function TimeGrid({
           >
             {narrow ? '' : <span className="hyphens-auto" lang="de">ganz&shy;tägig</span>}
           </div>
-          {columns.map(({ day, allDay }) => (
+          {columns.map(({ day, allDay }) => {
+            // iPhone-Woche: höchstens ALL_DAY_SHOWN Zeilen, der Rest als «+N» (öffnet den Tag). Sonst wächst
+            // die Kopfzeile, die oben stehen bleibt, und verdeckt die Einträge mit Uhrzeit darunter.
+            const periodsHere = periodsOn.get(day) ?? []
+            const total = periodsHere.length + allDay.length
+            const room = narrow && total > ALL_DAY_SHOWN ? ALL_DAY_SHOWN - 1 : Infinity
+            const shownPeriods = periodsHere.slice(0, room)
+            const shownAllDay = allDay.slice(0, Math.max(0, room - shownPeriods.length))
+            const hidden = total - shownPeriods.length - shownAllDay.length
+            return (
             <div key={day} className={`min-h-9 min-w-0 border-l border-slate-200 dark:border-slate-800 ${narrow ? 'space-y-0.5 p-0.5' : 'space-y-1 p-1'}`}>
-              {(periodsOn.get(day) ?? []).map((p) => (
+              {shownPeriods.map((p) => (
                 <button
                   key={p.id}
                   className={`block w-full truncate rounded-full text-left font-semibold ${narrow ? 'px-1 py-0.5 text-[10px]' : 'px-2 py-1 text-xs'}`}
@@ -163,11 +175,12 @@ export function TimeGrid({
                   {!narrow && p.name}
                 </button>
               ))}
-              {allDay.map((e) => (
+              {shownAllDay.map((e) => (
                 <button
                   key={e.id}
-                  className={`block w-full rounded-md text-left font-medium ${
-                    narrow ? 'line-clamp-2 px-0.5 py-0.5 text-[10px] leading-tight break-words hyphens-auto' : 'truncate px-1.5 py-1 text-xs'
+                  className={`w-full rounded-md text-left font-medium ${
+                    // line-clamp braucht seine eigene Anzeigeart: zusammen mit «block» wuchs der Titel unbegrenzt
+                    narrow ? 'line-clamp-2 px-0.5 py-0.5 text-[10px] leading-tight break-words hyphens-auto' : 'block truncate px-1.5 py-1 text-xs'
                   } ${
                     e.done ? 'line-through opacity-50' : ''
                   }`}
@@ -182,8 +195,19 @@ export function TimeGrid({
                   {e.title}
                 </button>
               ))}
+              {hidden > 0 && (
+                <button
+                  className="block w-full rounded-md px-0.5 py-0.5 text-left text-[10px] font-semibold text-slate-500"
+                  aria-label={`${hidden} weitere ganztägige Einträge, Tag öffnen`}
+                  disabled={!onOpenDay}
+                  onClick={() => onOpenDay?.(day)}
+                >
+                  +{hidden}
+                </button>
+              )}
             </div>
-          ))}
+            )
+          })}
         </div>
 
         {/* Raster 0–24 Uhr */}
