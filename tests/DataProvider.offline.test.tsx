@@ -146,6 +146,35 @@ describe('Offline abhaken', () => {
     }
   })
 
+  it('sendet nur unter einer Sperre für alle Tabs (navigator.locks)', async () => {
+    const held: string[] = []
+    const request = vi.fn(async (name: string, run: () => Promise<void>) => {
+      held.push(name)
+      try {
+        return await run()
+      } finally {
+        held.pop()
+      }
+    })
+    Object.defineProperty(navigator, 'locks', { configurable: true, value: { request } })
+    try {
+      online = false
+      await mount()
+      await act(() => data.setEntryDone('e1', true))
+      let lockedWhileSending = false
+      api.setDoneIfUnchanged.mockImplementationOnce(async () => {
+        lockedWhileSending = held.includes('kalender-outbox:u')
+        server.entries[0].done = true
+        return true
+      })
+      await goOnline()
+      await waitFor(() => expect(data.pendingChanges).toBe(0))
+      expect(lockedWhileSending).toBe(true)
+    } finally {
+      Reflect.deleteProperty(navigator, 'locks')
+    }
+  })
+
   it('Lernzeit: gleiche Warteschlange, Tabelle study_blocks', async () => {
     online = false
     await mount()

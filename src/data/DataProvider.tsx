@@ -62,6 +62,15 @@ import type {
  */
 const outboxInMemory = new Map<string, OutboxOp[]>()
 
+/**
+ * Warteschlange nur in einem Tab gleichzeitig senden: Sonst schicken zwei offene Tabs (oder App und Browser)
+ * dieselbe Änderung doppelt. Der zweite Tab wartet und liest danach die schon geleerte Warteschlange.
+ */
+function withOutboxLock(key: string, run: () => Promise<void>): Promise<void> {
+  const locks = typeof navigator !== 'undefined' ? navigator.locks : undefined
+  return locks ? locks.request(`kalender-${key}`, run) : run()
+}
+
 interface DataValue {
   subjects: Subject[]
   entries: Entry[]
@@ -302,7 +311,7 @@ export function DataProvider({ userId, children }: { userId: string; children: R
   const outboxQueue = useRef<Promise<void>>(Promise.resolve())
   /** Wartende Änderungen der Reihe nach senden. Netzfehler: bleiben für später; andere Fehler: Hinweis. */
   const flushOutbox = useCallback(() => {
-    const job = outboxQueue.current.then(async () => {
+    const job = outboxQueue.current.then(() => withOutboxLock(outboxKey, async () => {
       let skipped = 0
       const failed: string[] = []
       while (navigator.onLine) {
@@ -322,10 +331,10 @@ export function DataProvider({ userId, children }: { userId: string; children: R
       }
       const notice = outboxNotice(skipped, failed)
       if (notice) setSyncNotice(notice)
-    })
+    }))
     outboxQueue.current = job.catch(() => {})
     return outboxQueue.current
-  }, [readOutbox, writeOutbox])
+  }, [readOutbox, writeOutbox, outboxKey])
 
   // Mehrere Ladevorgänge können sich überholen (z. B. App kommt in den Vordergrund, während gerade
   // gespeichert wird). Pro Tabelle darf nur die zuletzt gestartete Abfrage den Stand setzen – sonst könnte
