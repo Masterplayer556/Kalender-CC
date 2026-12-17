@@ -102,6 +102,18 @@ begin
   if (select starts_at from public.study_blocks where id = '20000000-0000-0000-0000-000000000001') <> '2026-11-30T17:00:00Z' then
     raise exception 'save_entry verschiebt die Lernzeit nicht';
   end if;
+  -- restore_entry (017): Löschen und «Rückgängig» bringen Eintrag und Lernzeit in einem Schritt zurück,
+  -- ein zweiter Versuch ändert nichts
+  delete from public.entries where id = '10000000-0000-0000-0000-000000000001';
+  perform public.restore_entry(
+    '{"id":"10000000-0000-0000-0000-000000000001","title":"Neu","category":"test","date":"2026-12-01","done":false}',
+    '[{"id":"20000000-0000-0000-0000-000000000001","starts_at":"2026-11-30T17:00:00Z","ends_at":"2026-11-30T18:00:00Z","done":true}]');
+  perform public.restore_entry(
+    '{"id":"10000000-0000-0000-0000-000000000001","title":"Neu","category":"test","date":"2026-12-01","done":false}',
+    '[{"id":"20000000-0000-0000-0000-000000000001","starts_at":"2026-11-30T17:00:00Z","ends_at":"2026-11-30T18:00:00Z","done":true}]');
+  if (select count(*) from public.entries) <> 1 or (select count(*) from public.study_blocks where done) <> 1 then
+    raise exception 'restore_entry stellt Eintrag und Lernzeit nicht wieder her';
+  end if;
 end $$;
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-00000000000b', true);
 do $$

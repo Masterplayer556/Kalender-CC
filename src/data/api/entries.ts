@@ -128,12 +128,47 @@ export async function deleteEntry(id: string): Promise<void> {
 /**
  * Stellt einen gelöschten Eintrag samt Lernzeiten wieder her ("Rückgängig").
  * Gleiche ids wie vorher, damit z. B. eine spätere Verknüpfung (Noten, .ics) wieder passt.
+ * Alles in einem Schritt (Datenbank-Funktion restore_entry, Migration 017): Bricht die Verbindung ab, ist
+ * der Eintrag entweder ganz zurück oder gar nicht – nie ohne seine Lernzeiten oder Anhänge.
  */
 export async function restoreEntry(
   entry: Entry,
   blocks: StudyBlock[],
   attachments: Attachment[] = [],
   linkedGradeIds: string[] = [],
+): Promise<void> {
+  const { error } = await supabase.rpc('restore_entry', {
+    p_entry: {
+      id: entry.id,
+      title: entry.title,
+      category: entry.category,
+      subject_id: entry.subject_id,
+      date: entry.date,
+      end_date: entry.end_date ?? null,
+      start_time: entry.start_time,
+      end_time: entry.end_time,
+      notes: entry.notes,
+      done: entry.done,
+      multi_grade: entry.multi_grade ?? false,
+      created_at: entry.created_at,
+    },
+    p_blocks: blocks.map((b) => ({ id: b.id, starts_at: b.starts_at, ends_at: b.ends_at, done: b.done })),
+    p_attachments: attachments.map(({ id, kind, name, url, storage_path, size, mime, created_at }) => ({
+      id, kind, name, url, storage_path, size, mime, created_at,
+    })),
+    p_grade_ids: linkedGradeIds,
+  })
+  // PGRST202 = Funktion unbekannt: 017_restore_entry.sql noch nicht ausgeführt → wie bisher Schritt für Schritt
+  if (error?.code === 'PGRST202') return restoreEntryInSteps(entry, blocks, attachments, linkedGradeIds)
+  if (error) throw error
+}
+
+/** Früherer Weg ohne restore_entry: mehrere Anfragen nacheinander (nicht atomar). */
+async function restoreEntryInSteps(
+  entry: Entry,
+  blocks: StudyBlock[],
+  attachments: Attachment[],
+  linkedGradeIds: string[],
 ): Promise<void> {
   const row = {
     id: entry.id,
