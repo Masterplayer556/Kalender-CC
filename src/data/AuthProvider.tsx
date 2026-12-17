@@ -30,7 +30,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     })
     const { data } = supabase.auth.onAuthStateChange((event, s) => {
       // Auch bei automatischer Abmeldung (Anmeldung ungültig, in einem anderen Tab abgemeldet):
-      // Offline-Kopie der Daten nicht auf dem Gerät liegen lassen
+      // Offline-Kopie der Daten nicht auf dem Gerät liegen lassen. Die wartenden Offline-Änderungen
+      // bleiben – sie gehen nach dem nächsten Anmelden hoch (bewusstes Abmelden löscht sie selbst).
       if (event === 'SIGNED_OUT' && userId.current) clearSnapshot(userId.current)
       userId.current = s?.user.id ?? (event === 'SIGNED_OUT' ? null : userId.current)
       setSession(s)
@@ -56,10 +57,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       return { needsConfirmation: !data.session }
     },
     async signOut() {
-      if (session) clearSnapshot(session.user.id)
+      if (session) clearSnapshot(session.user.id, { withOutbox: true })
+      // Nur dieses Gerät abmelden: «global» (der Standard) würde auch iPhone und iPad abmelden.
       // Offline (oder mit abgelaufener Anmeldung, die sich ohne Server nicht erneuern lässt) bricht
       // supabase.auth.signOut() ab, ohne etwas zu tun – dann auf diesem Gerät trotzdem abmelden.
-      const { error } = navigator.onLine ? await supabase.auth.signOut() : { error: new Error('offline') }
+      const { error } = navigator.onLine ? await supabase.auth.signOut({ scope: 'local' }) : { error: new Error('offline') }
       if (error) {
         await signOutLocally()
         setSession(null)
