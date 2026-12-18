@@ -1,7 +1,6 @@
 // Karte eines Fachs im Noten-Tab: Schnitt, Zeugnisnote, Ziel, Graph, Liste und Notenrechner.
 
 import { useState, type CSSProperties } from 'react'
-import { useData } from '../../data/DataProvider'
 import { GradeChart, type ChartDot } from '../GradeChart'
 import type { GradeRequest } from '../GradeEditor'
 import { Icon } from '../Icon'
@@ -39,7 +38,6 @@ export function SubjectCard({
   onTarget: (v: number | null) => void
   onOpenGrade: (req: GradeRequest) => void
 }) {
-  const { online } = useData()
   const [showCalc, setShowCalc] = useState(false)
   const [showList, setShowList] = useState(false)
   const avg = weightedAverage(grades)!
@@ -128,7 +126,7 @@ export function SubjectCard({
       </div>
 
       <div className={`mt-3 grid gap-2 ${planGrades ? 'grid-cols-3' : 'grid-cols-2'}`}>
-        <button className="btn-secondary px-2 text-sm" disabled={!online} onClick={() => onOpenGrade({ subjectId: subject.id })}>
+        <button className="btn-secondary px-2 text-sm" onClick={() => onOpenGrade({ subjectId: subject.id })}>
           <Icon name="plus" className="h-4 w-4" /> Note
         </button>
         <button className="btn-secondary px-2 text-sm" aria-expanded={showList} onClick={() => setShowList(!showList)}>

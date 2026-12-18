@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { applyOutbox, asOutbox, conflictThreshold, dequeue, enqueue, isRetryable, type OutboxOp, type SaveEntryOp } from '../src/lib/outbox'
-import type { Entry, EntryInput, StudyBlock } from '../src/types'
+import { applyGradeOutbox, applyOutbox, asOutbox, conflictThreshold, dequeue, enqueue, isRetryable, type OutboxOp, type SaveEntryOp } from '../src/lib/outbox'
+import type { Entry, EntryInput, Grade, GradeInput, StudyBlock } from '../src/types'
 
 const input = (over: Partial<EntryInput> = {}): EntryInput => ({
   title: 'Test',
@@ -196,5 +196,32 @@ describe('Neuer Versuch sinnvoll?', () => {
     [{ message: 'new row violates row-level security policy', code: '42501' }, false],
   ])('%o → %s', (err, expected) => {
     expect(isRetryable(err)).toBe(expected)
+  })
+})
+
+describe('Noten offline (I13)', () => {
+  const gInput = (over: Partial<GradeInput> = {}): GradeInput => ({ subject_id: 's1', title: 'Test', date: '2026-12-10', grade: 5, weight: 1, entry_id: null, ...over })
+  const saveG = (id: string, create: boolean, over: Partial<GradeInput> = {}, at = 1000): OutboxOp => ({
+    kind: 'saveGrade', key: `g${++n}`, id, create, grade: gInput(over), at,
+  })
+  const grade = (id: string, over: Partial<Grade> = {}): Grade => ({ id, user_id: 'u', created_at: '', ...gInput(), ...over })
+
+  it('fasst mehrere Fassungen einer Note zusammen, eine neue bleibt neu', () => {
+    const q = enqueue(enqueue([], saveG('g1', true, { grade: 4 })), saveG('g1', false, { grade: 5.5 }))
+    expect(q).toHaveLength(1)
+    expect(q[0]).toMatchObject({ kind: 'saveGrade', id: 'g1', create: true, grade: { grade: 5.5 } })
+    expect(asOutbox(JSON.parse(JSON.stringify(q)))).toHaveLength(1)
+  })
+
+  it('zeigt neue und geänderte Noten sofort, eine anderswo gelöschte nicht', () => {
+    const shown = applyGradeOutbox(
+      [grade('g1', { date: '2026-12-01', grade: 4 })],
+      [saveG('g1', false, { date: '2026-12-01', grade: 6 }), saveG('g2', true, { date: '2026-11-20' }), saveG('weg', false)],
+      'u',
+    )
+    expect(shown.map((g) => [g.id, g.grade])).toEqual([
+      ['g2', 5],
+      ['g1', 6],
+    ])
   })
 })

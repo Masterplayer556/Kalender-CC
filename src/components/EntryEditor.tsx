@@ -95,7 +95,7 @@ export function EntryEditor({
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
-  // Offline geht alles ausser Anhänge, Löschen, Duplizieren und Noten (wird später nachgeschickt, lib/outbox.ts)
+  // Offline geht alles ausser Anhänge, Löschen und Duplizieren (wird später nachgeschickt, lib/outbox.ts)
   const readOnly = saving
 
   // Um so viele Tage wurde der Termin in diesem Formular verschoben, ohne dass die Lernzeiten mitkamen
@@ -249,8 +249,8 @@ export function EntryEditor({
     >
       {!online && (
         <p className="mb-4 rounded-xl bg-amber-100 p-3 text-sm text-amber-900 dark:bg-amber-950 dark:text-amber-200">
-          Offline – deine Änderungen werden gespeichert, sobald du wieder online bist. Anhänge, Löschen, Duplizieren und
-          Noten gehen nur mit Internet.
+          Offline – deine Änderungen werden gespeichert, sobald du wieder online bist. Anhänge, Löschen und Duplizieren
+          gehen nur mit Internet.
         </p>
       )}
       {gone && (
@@ -434,7 +434,7 @@ export function EntryEditor({
                 <button
                   type="button"
                   className="btn-secondary"
-                  disabled={!online || !multiGrade || !existing?.multi_grade || !testOver}
+                  disabled={!multiGrade || !existing?.multi_grade || !testOver}
                   title={!testOver ? 'Erst nach dem Test' : multiGrade && !existing?.multi_grade ? 'Zuerst speichern' : undefined}
                   onClick={() => onOpenGrade({ entryId: editingId })}
                 >
@@ -463,7 +463,7 @@ export function EntryEditor({
                 <button
                   type="button"
                   className="btn-secondary"
-                  disabled={!online || !testOver}
+                  disabled={!testOver}
                   onClick={() => onOpenGrade({ entryId: editingId })}
                 >
                   Note eintragen

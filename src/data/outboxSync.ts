@@ -24,6 +24,7 @@ export async function sendOutboxOp(op: OutboxOp): Promise<boolean> {
     if (result === 'stale' && (await api.entryMatches(op.id, op.entry))) return true // früherer Versuch kam an
     return result === 'saved'
   }
+  if (op.kind === 'saveGrade') return (await api.saveGradeRow(op.id, op.create, op.grade)) === 'saved'
   return api.setDoneIfUnchanged(op.kind === 'entryDone' ? 'entries' : 'study_blocks', op.id, op.done, notAfter)
 }
 
@@ -31,7 +32,7 @@ export async function sendOutboxOp(op: OutboxOp): Promise<boolean> {
 export function outboxNotice(skipped: number, failed: string[]): string | null {
   const parts: string[] = []
   if (skipped === 1)
-    parts.push('Eine offline gemachte Änderung wurde nicht übernommen: Der Eintrag wurde inzwischen auf einem anderen Gerät geändert oder gelöscht.')
+    parts.push('Eine offline gemachte Änderung wurde nicht übernommen: Der Eintrag (bzw. die Note) wurde inzwischen auf einem anderen Gerät geändert oder gelöscht.')
   else if (skipped > 1)
     parts.push(`${skipped} offline gemachte Änderungen wurden nicht übernommen: Die Einträge wurden inzwischen auf einem anderen Gerät geändert oder gelöscht.`)
   for (const msg of failed) parts.push(`Eine offline gemachte Änderung konnte nicht gespeichert werden: ${msg}`)

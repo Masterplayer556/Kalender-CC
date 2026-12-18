@@ -60,7 +60,8 @@ export function GradeEditor({ request, onClose }: { request: GradeRequest; onClo
   const [weightText, setWeightText] = useState(existing ? formatGrade(existing.weight) : '1')
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const readOnly = !online || saving
+  // Speichern geht auch offline (die Note wartet, bis wieder Internet da ist); Löschen nur online
+  const readOnly = saving
   // Geöffnet für etwas Bestehendes, das inzwischen weg ist (z. B. auf einem anderen Gerät gelöscht):
   // nicht still neu anlegen.
   const [openedExisting] = useState(() => Boolean(existing))
@@ -128,7 +129,7 @@ export function GradeEditor({ request, onClose }: { request: GradeRequest; onClo
       footer={
         <>
           {existing && (
-            <button type="button" className="btn-danger" onClick={handleDelete} disabled={readOnly}>
+            <button type="button" className="btn-danger" onClick={handleDelete} disabled={readOnly || !online}>
               Löschen
             </button>
           )}
@@ -149,7 +150,7 @@ export function GradeEditor({ request, onClose }: { request: GradeRequest; onClo
       )}
       {!online && (
         <p className="mb-4 rounded-xl bg-amber-100 p-3 text-sm text-amber-900 dark:bg-amber-950 dark:text-amber-200">
-          Offline – Änderungen nicht möglich.
+          Offline – die Note wird gespeichert, sobald du wieder online bist. Löschen geht nur mit Internet.
         </p>
       )}
 

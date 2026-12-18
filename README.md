@@ -33,7 +33,7 @@ Eine Kalender-App für **Tests, Aufgaben und Lernzeiten**. Sie läuft im Browser
 - **Erscheinungsbild** (unter „Mehr“): **hell, dunkel oder automatisch** nach Systemeinstellung. Gilt auf allen Geräten. Zahlen zählen beim Öffnen hoch und einiges bewegt sich dezent; mit „Bewegung reduzieren“ in den Geräte-Einstellungen bleibt alles ruhig.
 - **Einstellungen auf allen Geräten:** Notenziele, hell/dunkel, Filter, die zuletzt benutzte Kalender-Ansicht, das gewählte Noten-Schuljahr, „Erledigte anzeigen“ und „Nur Offenes“ in der Heatmap sind auf iPad, Handy und Computer gleich. Sie lassen sich auch offline ändern und werden hochgeladen, sobald wieder Internet da ist.
 - **Sofort auf allen Geräten:** Sind iPad und iPhone gleichzeitig offen, erscheint eine Änderung auf dem einen Gerät nach etwa einer Sekunde auch auf dem anderen (Supabase Realtime). War die App länger als 30 Sekunden im Hintergrund, lädt sie beim Zurückkehren einmal alles neu.
-- **Offline:** Die zuletzt geladenen Daten bleiben sichtbar. **Abhaken** (Einträge und Lernzeiten) sowie **Einträge anlegen und bearbeiten** (samt Lernzeiten) gehen auch ohne Internet: Die Änderung erscheint sofort und wird hochgeladen, sobald wieder Internet da ist (die Leiste oben zeigt, wie viele Änderungen noch warten). Wurde derselbe Eintrag inzwischen auf einem anderen Gerät gelöscht, bleibt er gelöscht; wurde er dort geändert, gewinnt die neuere Änderung. Anhänge, Löschen, Duplizieren, Noten, Fächer und Ferien brauchen weiterhin Internet.
+- **Offline:** Die zuletzt geladenen Daten bleiben sichtbar. **Abhaken** (Einträge und Lernzeiten) sowie **Einträge und Noten anlegen und bearbeiten** (Einträge samt Lernzeiten) gehen auch ohne Internet: Die Änderung erscheint sofort und wird hochgeladen, sobald wieder Internet da ist (die Leiste oben zeigt, wie viele Änderungen noch warten). Wurde derselbe Eintrag inzwischen auf einem anderen Gerät gelöscht, bleibt er gelöscht; wurde er dort geändert, gewinnt die neuere Änderung. Bei Noten gewinnt die zuletzt gespeicherte Änderung. Anhänge, Löschen, Duplizieren, Fächer und Ferien brauchen weiterhin Internet.
 
 ---
 
@@ -183,7 +183,7 @@ src/
 │  ├─ filters.ts     Filter und Suche
 │  ├─ categories.ts  Kategorien mit Symbolen, Farbvorschläge für Fächer
 │  ├─ cache.ts       Offline-Speicher
-│  ├─ outbox.ts      Offline-Warteschlange (Abhaken, Einträge) und Konflikte
+│  ├─ outbox.ts      Offline-Warteschlange (Abhaken, Einträge, Noten) und Konflikte
 │  ├─ refresh.ts     Wann beim Zurückkehren in die App neu geladen wird
 │  ├─ router.ts      Adressen wie #/woche/2026-10-20
 │  └─ ics.ts         Notizen für einen späteren Export in den Apple-Kalender

@@ -20,7 +20,7 @@ import { outboxNotice, sendOutboxOp } from './outboxSync'
 import { useOnline } from './useOnline'
 import { useRealtime, type RealtimeTable } from './useRealtime'
 import { clearSnapshot, loadPref, loadSnapshot, savePref, saveSnapshot } from '../lib/cache'
-import { applyOutbox, asOutbox, dequeue, enqueue as enqueueOp, isRetryable, type OutboxOp } from '../lib/outbox'
+import { applyGradeOutbox, applyOutbox, asOutbox, dequeue, enqueue as enqueueOp, isRetryable, type OutboxOp } from '../lib/outbox'
 import { asQueue, dueItems, enqueue, type PurgeItem } from '../lib/purge'
 import { shouldReloadOnReturn } from '../lib/refresh'
 import { friendlyError } from '../lib/supabase'
@@ -179,7 +179,8 @@ export function DataProvider({ userId, children }: { userId: string; children: R
   }, [entries, blocks])
   const [pendingChanges, setPendingChanges] = useState(() => readOutbox().length)
   const [syncNotice, setSyncNotice] = useState<string | null>(null)
-  const [grades, setGrades] = useState<Grade[]>(cached?.grades ?? [])
+  // Offline eingetragene Noten, die noch warten, gleich mit anzeigen (I13)
+  const [grades, setGrades] = useState<Grade[]>(() => applyGradeOutbox(cached?.grades ?? [], readOutbox(), userId))
   const [gradesMissing, setGradesMissing] = useState(cached?.gradesMissing ?? false)
   const [attachments, setAttachments] = useState<Attachment[]>(cached?.attachments ?? [])
   const [periods, setPeriods] = useState<Period[]>(cached?.periods ?? [])
@@ -307,6 +308,10 @@ export function DataProvider({ userId, children }: { userId: string; children: R
       blocksRef.current = next.blocks
       setEntries(next.entries)
       setBlocks(next.blocks)
+      if (op.kind === 'saveGrade') {
+        delete loadedJson.current.grades
+        setGrades((list) => applyGradeOutbox(list, [op], userId))
+      }
     },
     [readOutbox, writeOutbox, userId],
   )
@@ -416,7 +421,8 @@ export function DataProvider({ userId, children }: { userId: string; children: R
         if (changed('subjects', s.subjects)) setSubjects(s.subjects)
         if (changed('entries', shown.entries)) setEntries(shown.entries)
         if (changed('blocks', shown.blocks)) setBlocks(shown.blocks)
-        if (changed('grades', s.grades)) setGrades(s.grades)
+        const shownGrades = applyGradeOutbox(s.grades, [...readOutbox(), ...sending.current], userId)
+        if (changed('grades', shownGrades)) setGrades(shownGrades)
         if (changed('attachments', s.attachments)) setAttachments(s.attachments)
         if (changed('periods', s.periods)) setPeriods(s.periods)
         if (changed('bm', s.bm)) setBm(s.bm)
@@ -650,7 +656,16 @@ export function DataProvider({ userId, children }: { userId: string; children: R
       },
       saveSubject: (id: string | null, name: string, color: string) => mutate(() => api.saveSubject(id, name, color)),
       deleteSubject: (id: string) => mutate(() => api.deleteSubject(id)),
-      saveGrade: (id: string | null, input: GradeInput) => mutate(() => api.saveGrade(id, input)),
+      // Noten: auch offline (I13). Die id steht schon auf dem Gerät fest, damit ein späteres Nachsenden nichts
+      // doppelt anlegt; offline wartet die Note in derselben Warteschlange wie Einträge und Haken.
+      saveGrade: (id: string | null, input: GradeInput) => {
+        const gradeId = id ?? crypto.randomUUID()
+        const op: OutboxOp = { kind: 'saveGrade', key: crypto.randomUUID(), id: gradeId, create: !id, grade: input, at: Date.now() }
+        return sendOrQueue(op, async () => {
+          if ((await api.saveGradeRow(gradeId, !id, input)) === 'gone')
+            throw new Error('Diese Note gibt es nicht mehr – sie wurde wohl auf einem anderen Gerät gelöscht.')
+        })
+      },
       deleteGrade: (id: string) => mutate(() => api.deleteGrade(id)),
       restoreGrade: (grade: Grade) => mutate(() => api.restoreGrade(grade)),
       savePeriod: (id: string | null, input: PeriodInput) => mutate(() => api.savePeriod(id, input)),

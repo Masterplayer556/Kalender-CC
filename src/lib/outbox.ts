@@ -11,9 +11,12 @@
 //   (updated_at), den das Gerät zuletzt vom Server kannte. Ist die Zeile auf dem Server noch auf diesem
 //   Stand, gibt es keinen Konflikt. Sonst zählt die Uhrzeit: Offline-Änderung (`at`) gegen Server-Änderung.
 //
-// Nicht offline möglich (bewusst): Anhänge, Löschen, Noten, Fächer, Ferien – die brauchen weiter Internet.
+// Noten lassen sich offline eintragen und bearbeiten (saveGrade); dort gewinnt die letzte Änderung (Noten haben
+// kein updated_at), eine inzwischen gelöschte Note bleibt gelöscht.
+//
+// Nicht offline möglich (bewusst): Anhänge, Löschen, Fächer, Ferien – die brauchen weiter Internet.
 
-import type { Entry, EntryInput, StudyBlock } from '../types'
+import type { Entry, EntryInput, Grade, GradeInput, StudyBlock } from '../types'
 
 /** Lernzeit, wie sie gespeichert wird (Zeitpunkte als ISO-Text) */
 export interface BlockRow {
@@ -40,6 +43,7 @@ export type OutboxOp =
       blocks: BlockRow[] // alle Lernzeiten des Eintrags (wie im Formular)
       removedBlockIds: string[]
     })
+  | (OpBase & { kind: 'saveGrade'; id: string; create: boolean; grade: GradeInput })
 
 export type SaveEntryOp = Extract<OutboxOp, { kind: 'saveEntry' }>
 
@@ -54,7 +58,8 @@ export function asOutbox(value: unknown): OutboxOp[] {
       typeof op.id === 'string' &&
       typeof op.at === 'number' &&
       (((op.kind === 'entryDone' || op.kind === 'blockDone') && typeof op.done === 'boolean') ||
-        (op.kind === 'saveEntry' && !!op.entry && Array.isArray(op.blocks) && Array.isArray(op.removedBlockIds))),
+        (op.kind === 'saveEntry' && !!op.entry && Array.isArray(op.blocks) && Array.isArray(op.removedBlockIds)) ||
+        (op.kind === 'saveGrade' && !!op.grade && typeof op.create === 'boolean')),
   )
 }
 
@@ -75,6 +80,12 @@ function touchesBlock(op: SaveEntryOp, blockId: string): boolean {
  */
 export function enqueue(queue: OutboxOp[], op: OutboxOp, inflight?: string): OutboxOp[] {
   const editable = (o: OutboxOp) => o.key !== inflight
+  // Note: Die neueste Fassung ersetzt frühere derselben Note; eine noch nicht angelegte bleibt "neu"
+  if (op.kind === 'saveGrade') {
+    const created = queue.some((o) => o.kind === 'saveGrade' && o.id === op.id && o.create)
+    const merged = { ...op, create: op.create || created }
+    return [...queue.filter((o) => !(editable(o) && o.kind === 'saveGrade' && o.id === op.id)), merged]
+  }
   const saveFor = (pred: (o: SaveEntryOp) => boolean) =>
     [...queue].reverse().find((o): o is SaveEntryOp => o.kind === 'saveEntry' && pred(o))
 
@@ -146,7 +157,9 @@ export function applyOutbox(
   let blocks = data.blocks
   let added = false
   for (const op of ops) {
-    if (op.kind === 'entryDone') {
+    if (op.kind === 'saveGrade') {
+      continue // Noten: applyGradeOutbox
+    } else if (op.kind === 'entryDone') {
       entries = entries.map((e) => (e.id === op.id ? { ...e, done: op.done } : e))
     } else if (op.kind === 'blockDone') {
       blocks = blocks.map((b) => (b.id === op.id ? { ...b, done: op.done } : b))
@@ -180,6 +193,28 @@ export function applyOutbox(
     blocks = [...blocks].sort((a, b) => a.starts_at.localeCompare(b.starts_at) || a.id.localeCompare(b.id))
   }
   return { entries, blocks }
+}
+
+/**
+ * Wartende Noten (offline eingetragen oder bearbeitet) über die geladenen Noten legen. Neue erscheinen sofort,
+ * bearbeitete mit ihrem neuen Stand; eine inzwischen auf dem Server gelöschte bleibt weg.
+ */
+export function applyGradeOutbox(grades: Grade[], ops: OutboxOp[], userId: string): Grade[] {
+  let out = grades
+  let added = false
+  for (const op of ops) {
+    if (op.kind !== 'saveGrade') continue
+    const existing = out.find((g) => g.id === op.id)
+    if (!existing && !op.create) continue
+    const row: Grade = { ...(existing ?? { id: op.id, user_id: userId, created_at: new Date(op.at).toISOString() }), ...op.grade }
+    if (existing) out = out.map((g) => (g.id === op.id ? row : g))
+    else {
+      out = [...out, row]
+      added = true
+    }
+  }
+  // Wie vom Server sortiert (nach Datum, dann id)
+  return added ? [...out].sort((a, b) => a.date.localeCompare(b.date) || a.id.localeCompare(b.id)) : out
 }
 
 /**

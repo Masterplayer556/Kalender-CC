@@ -4,10 +4,10 @@ import './dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { useLayoutEffect } from 'react'
 import { act, render, waitFor } from '@testing-library/react'
-import type { Entry, EntryInput, StudyBlock } from '../src/types'
+import type { Entry, EntryInput, Grade, GradeInput, StudyBlock } from '../src/types'
 
 // --- Supabase-Zugriffe nachbilden ---------------------------------------------------------------
-const server: { entries: Entry[]; blocks: StudyBlock[] } = { entries: [], blocks: [] }
+const server: { entries: Entry[]; blocks: StudyBlock[]; grades: Grade[] } = { entries: [], blocks: [], grades: [] }
 const api = vi.hoisted(() => ({
   fetchPart: vi.fn(),
   fetchPrefs: vi.fn(),
@@ -16,6 +16,7 @@ const api = vi.hoisted(() => ({
   setDoneIfUnchanged: vi.fn(),
   saveEntryRows: vi.fn(),
   saveEntry: vi.fn(),
+  saveGradeRow: vi.fn(),
 }))
 vi.mock('../src/data/api', async (importOriginal) => ({ ...(await importOriginal<object>()), ...api }))
 vi.mock('../src/data/useRealtime', () => ({ useRealtime: () => {} })) // ohne Realtime-Verbindung
@@ -89,7 +90,13 @@ beforeEach(() => {
   saveSnapshot('u', { subjects: [], entries: server.entries, blocks: server.blocks, savedAt: '2026-11-25T10:00:00Z' })
   api.fetchPart.mockImplementation(async () => {
     if (!online) throw new TypeError('Failed to fetch')
-    return { subjects: [], entries: server.entries, blocks: server.blocks, grades: [], gradesMissing: false, attachments: [], periods: [], periodsMissing: false, bm: [], bmMissing: false }
+    return { subjects: [], entries: server.entries, blocks: server.blocks, grades: server.grades, gradesMissing: false, attachments: [], periods: [], periodsMissing: false, bm: [], bmMissing: false }
+  })
+  server.grades = []
+  api.saveGradeRow.mockImplementation(async (id: string, create: boolean, g: GradeInput) => {
+    if (!create && !server.grades.some((x) => x.id === id)) return 'gone'
+    server.grades = [...server.grades.filter((x) => x.id !== id), { id, user_id: 'u', created_at: '', ...g }]
+    return 'saved'
   })
   api.fetchPrefs.mockResolvedValue([])
   api.setDoneIfUnchanged.mockImplementation(async (table: string, id: string, done: boolean) => {
@@ -293,5 +300,47 @@ describe('Offline Einträge speichern', () => {
     const link = { id: 'a1', kind: 'link' as const, url: 'https://example.org', name: 'Link' }
     await expect(act(() => data.saveEntry({ id: 'e1', create: false }, input, [], [], { added: [link], removed: [] }))).rejects.toThrow(/Anhänge/)
     expect(data.pendingChanges).toBe(0)
+  })
+})
+
+describe('Noten offline (I13)', () => {
+  const note: GradeInput = { subject_id: 's1', title: 'Vokabeltest', date: '2026-12-10', grade: 5.5, weight: 1, entry_id: null }
+
+  it('neue Note erscheint sofort, wartet und wird mit derselben id nachgeschickt', async () => {
+    online = false
+    await mount()
+    await act(() => data.saveGrade(null, note))
+    expect(data.grades.map((g) => g.title)).toEqual(['Vokabeltest'])
+    expect(data.pendingChanges).toBe(1)
+    expect(api.saveGradeRow).not.toHaveBeenCalled()
+    const id = data.grades[0]!.id
+
+    await goOnline()
+    await waitFor(() => expect(data.pendingChanges).toBe(0))
+    expect(api.saveGradeRow).toHaveBeenCalledWith(id, true, note)
+    expect(server.grades.map((g) => g.id)).toEqual([id])
+    expect(data.grades.map((g) => [g.id, g.grade])).toEqual([[id, 5.5]])
+  })
+
+  it('online direkt gespeichert, ohne Warteschlange', async () => {
+    await mount()
+    await act(() => data.saveGrade(null, note))
+    expect(api.saveGradeRow).toHaveBeenCalledTimes(1)
+    expect(data.pendingChanges).toBe(0)
+    expect(data.grades).toHaveLength(1)
+  })
+
+  it('offline bearbeitete Note, die inzwischen gelöscht wurde → entfällt mit Hinweis', async () => {
+    server.grades = [{ id: 'g1', user_id: 'u', created_at: '', ...note }]
+    saveSnapshot('u', { subjects: [], entries: server.entries, blocks: server.blocks, grades: server.grades, savedAt: '2026-11-25T10:00:00Z' })
+    online = false
+    await mount()
+    await act(() => data.saveGrade('g1', { ...note, grade: 6 }))
+    expect(data.grades.find((g) => g.id === 'g1')!.grade).toBe(6)
+    server.grades = []
+    await goOnline()
+    await waitFor(() => expect(data.pendingChanges).toBe(0))
+    expect(data.grades).toEqual([])
+    expect(data.syncNotice).toMatch(/nicht übernommen/)
   })
 })

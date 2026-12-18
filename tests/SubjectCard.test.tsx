@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 // Fach-Karte im Noten-Tab: Ziel und Rechner nur fürs laufende Halbjahr (bei "Alle Noten" mit dessen Noten).
 import './dom'
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import type { Grade, Subject } from '../src/types'
@@ -12,7 +12,6 @@ globalThis.ResizeObserver ??= class {
   unobserve() {}
   disconnect() {}
 } as unknown as typeof ResizeObserver
-vi.mock('../src/data/DataProvider', () => ({ useData: () => ({ online: true }) }))
 const { SubjectCard } = await import('../src/components/grades/SubjectCard')
 const { ThemeProvider } = await import('../src/components/ThemeProvider')
 

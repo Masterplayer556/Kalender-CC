@@ -40,7 +40,7 @@ export function GradesView({
   onGoSubjects: () => void
   onOpenTimeline: () => void // Seite "Verlauf": ganzer Verlauf mit allen Zeitpunkten
 }) {
-  const { grades, gradesMissing, subjects, entries, gradesByEntry, online, prefs, setPref } = useData()
+  const { grades, gradesMissing, subjects, entries, gradesByEntry, prefs, setPref } = useData()
   const today = todayKey()
   const current = semesterOf(today)
   // Gewähltes Semester: auf allen Geräten gleich (Einstellung "gradeSemester")
@@ -154,7 +154,7 @@ export function GradesView({
             <div className="flex flex-wrap items-center gap-1.5 text-sm">
               <span className="muted">Noch ohne Noten:</span>
               {withoutGrades.map((s) => (
-                <button key={s.id} className="chip border-(--line)" disabled={!online} onClick={() => onOpenGrade({ subjectId: s.id })}>
+                <button key={s.id} className="chip border-(--line)" onClick={() => onOpenGrade({ subjectId: s.id })}>
                   <span className="h-2.5 w-2.5 rounded-full" style={{ background: s.color }} />
                   {s.name} +
                 </button>
