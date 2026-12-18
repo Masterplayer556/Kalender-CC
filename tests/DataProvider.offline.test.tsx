@@ -4,10 +4,10 @@ import './dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { useLayoutEffect } from 'react'
 import { act, render, waitFor } from '@testing-library/react'
-import type { Entry, EntryInput, StudyBlock } from '../src/types'
+import type { Entry, EntryInput, Grade, GradeInput, StudyBlock } from '../src/types'
 
 // --- Supabase-Zugriffe nachbilden ---------------------------------------------------------------
-const server: { entries: Entry[]; blocks: StudyBlock[] } = { entries: [], blocks: [] }
+const server: { entries: Entry[]; blocks: StudyBlock[]; grades: Grade[] } = { entries: [], blocks: [], grades: [] }
 const api = vi.hoisted(() => ({
   fetchPart: vi.fn(),
   fetchPrefs: vi.fn(),
@@ -16,6 +16,7 @@ const api = vi.hoisted(() => ({
   setDoneIfUnchanged: vi.fn(),
   saveEntryRows: vi.fn(),
   saveEntry: vi.fn(),
+  saveGradeRow: vi.fn(),
 }))
 vi.mock('../src/data/api', async (importOriginal) => ({ ...(await importOriginal<object>()), ...api }))
 vi.mock('../src/data/useRealtime', () => ({ useRealtime: () => {} })) // ohne Realtime-Verbindung
@@ -89,7 +90,13 @@ beforeEach(() => {
   saveSnapshot('u', { subjects: [], entries: server.entries, blocks: server.blocks, savedAt: '2026-11-25T10:00:00Z' })
   api.fetchPart.mockImplementation(async () => {
     if (!online) throw new TypeError('Failed to fetch')
-    return { subjects: [], entries: server.entries, blocks: server.blocks, grades: [], gradesMissing: false, attachments: [], periods: [], periodsMissing: false, bm: [], bmMissing: false }
+    return { subjects: [], entries: server.entries, blocks: server.blocks, grades: server.grades, gradesMissing: false, attachments: [], periods: [], periodsMissing: false, bm: [], bmMissing: false }
+  })
+  server.grades = []
+  api.saveGradeRow.mockImplementation(async (id: string, create: boolean, g: GradeInput) => {
+    if (!create && !server.grades.some((x) => x.id === id)) return 'gone'
+    server.grades = [...server.grades.filter((x) => x.id !== id), { id, user_id: 'u', created_at: '', ...g }]
+    return 'saved'
   })
   api.fetchPrefs.mockResolvedValue([])
   api.setDoneIfUnchanged.mockImplementation(async (table: string, id: string, done: boolean) => {
@@ -123,6 +130,81 @@ describe('Offline abhaken', () => {
     expect(server.entries[0].done).toBe(true)
     expect(data.entries.find((e) => e.id === 'e1')!.done).toBe(true)
     expect(data.syncNotice).toBeNull()
+  })
+
+  it('Gerätespeicher voll: Änderung bleibt im Speicher der App, wird nachgeschickt, mit Hinweis', async () => {
+    online = false
+    await mount()
+    const setItem = Storage.prototype.setItem
+    const full = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(function (this: Storage, k: string, v: string) {
+      if (k.startsWith('kalender-pref:outbox')) throw new DOMException('voll', 'QuotaExceededError')
+      return setItem.call(this, k, v)
+    })
+    try {
+      await act(() => data.setEntryDone('e1', true))
+      expect(data.pendingChanges).toBe(1)
+      expect(data.syncNotice).toMatch(/Speicher auf diesem Gerät ist voll/)
+      await goOnline()
+      await waitFor(() => expect(data.pendingChanges).toBe(0))
+      expect(api.setDoneIfUnchanged).toHaveBeenCalledTimes(1)
+      expect(server.entries[0].done).toBe(true)
+    } finally {
+      full.mockRestore()
+    }
+  })
+
+  it('sendet nur unter einer Sperre für alle Tabs (navigator.locks)', async () => {
+    const held: string[] = []
+    const request = vi.fn(async (name: string, run: () => Promise<void>) => {
+      held.push(name)
+      try {
+        return await run()
+      } finally {
+        held.pop()
+      }
+    })
+    Object.defineProperty(navigator, 'locks', { configurable: true, value: { request } })
+    try {
+      online = false
+      await mount()
+      await act(() => data.setEntryDone('e1', true))
+      let lockedWhileSending = false
+      api.setDoneIfUnchanged.mockImplementationOnce(async () => {
+        lockedWhileSending = held.includes('kalender-outbox:u')
+        server.entries[0].done = true
+        return true
+      })
+      await goOnline()
+      await waitFor(() => expect(data.pendingChanges).toBe(0))
+      expect(lockedWhileSending).toBe(true)
+    } finally {
+      Reflect.deleteProperty(navigator, 'locks')
+    }
+  })
+
+  it('Haken flackert nicht, wenn während des Speicherns geladen wird', async () => {
+    await mount()
+    let release!: () => void
+    api.setEntryDone.mockImplementationOnce(
+      (id: string, done: boolean) =>
+        new Promise<void>((resolve) => {
+          release = () => {
+            server.entries.find((r) => r.id === id)!.done = done
+            resolve()
+          }
+        }),
+    )
+    let saving!: Promise<void>
+    act(() => {
+      saving = data.setEntryDone('e1', true)
+    })
+    await act(async () => {})
+    // Ein Laden dazwischen (z. B. Realtime-Echo), bevor der Server den Haken hat
+    await act(() => data.reload())
+    expect(data.entries.find((e) => e.id === 'e1')!.done).toBe(true)
+    release()
+    await act(() => saving)
+    expect(data.entries.find((e) => e.id === 'e1')!.done).toBe(true)
   })
 
   it('Lernzeit: gleiche Warteschlange, Tabelle study_blocks', async () => {
@@ -218,5 +300,47 @@ describe('Offline Einträge speichern', () => {
     const link = { id: 'a1', kind: 'link' as const, url: 'https://example.org', name: 'Link' }
     await expect(act(() => data.saveEntry({ id: 'e1', create: false }, input, [], [], { added: [link], removed: [] }))).rejects.toThrow(/Anhänge/)
     expect(data.pendingChanges).toBe(0)
+  })
+})
+
+describe('Noten offline (I13)', () => {
+  const note: GradeInput = { subject_id: 's1', title: 'Vokabeltest', date: '2026-12-10', grade: 5.5, weight: 1, entry_id: null }
+
+  it('neue Note erscheint sofort, wartet und wird mit derselben id nachgeschickt', async () => {
+    online = false
+    await mount()
+    await act(() => data.saveGrade(null, note))
+    expect(data.grades.map((g) => g.title)).toEqual(['Vokabeltest'])
+    expect(data.pendingChanges).toBe(1)
+    expect(api.saveGradeRow).not.toHaveBeenCalled()
+    const id = data.grades[0]!.id
+
+    await goOnline()
+    await waitFor(() => expect(data.pendingChanges).toBe(0))
+    expect(api.saveGradeRow).toHaveBeenCalledWith(id, true, note)
+    expect(server.grades.map((g) => g.id)).toEqual([id])
+    expect(data.grades.map((g) => [g.id, g.grade])).toEqual([[id, 5.5]])
+  })
+
+  it('online direkt gespeichert, ohne Warteschlange', async () => {
+    await mount()
+    await act(() => data.saveGrade(null, note))
+    expect(api.saveGradeRow).toHaveBeenCalledTimes(1)
+    expect(data.pendingChanges).toBe(0)
+    expect(data.grades).toHaveLength(1)
+  })
+
+  it('offline bearbeitete Note, die inzwischen gelöscht wurde → entfällt mit Hinweis', async () => {
+    server.grades = [{ id: 'g1', user_id: 'u', created_at: '', ...note }]
+    saveSnapshot('u', { subjects: [], entries: server.entries, blocks: server.blocks, grades: server.grades, savedAt: '2026-11-25T10:00:00Z' })
+    online = false
+    await mount()
+    await act(() => data.saveGrade('g1', { ...note, grade: 6 }))
+    expect(data.grades.find((g) => g.id === 'g1')!.grade).toBe(6)
+    server.grades = []
+    await goOnline()
+    await waitFor(() => expect(data.pendingChanges).toBe(0))
+    expect(data.grades).toEqual([])
+    expect(data.syncNotice).toMatch(/nicht übernommen/)
   })
 })

@@ -36,11 +36,15 @@ export function saveSnapshot(userId: string, data: Snapshot): void {
   }
 }
 
-/** Offline-Kopie löschen – samt noch nicht hochgeladener Offline-Änderungen (lib/outbox.ts) */
-export function clearSnapshot(userId: string): void {
+/**
+ * Offline-Kopie löschen. Mit `withOutbox` auch die noch nicht hochgeladenen Offline-Änderungen
+ * (lib/outbox.ts) – nur beim bewussten Abmelden: Läuft die Anmeldung von selbst ab, gehen sie
+ * nach dem nächsten Anmelden noch hoch.
+ */
+export function clearSnapshot(userId: string, { withOutbox = false }: { withOutbox?: boolean } = {}): void {
   try {
     localStorage.removeItem(key(userId))
-    localStorage.removeItem(`kalender-pref:outbox:${userId}`)
+    if (withOutbox) localStorage.removeItem(`kalender-pref:outbox:${userId}`)
   } catch {
     /* ignorieren */
   }
@@ -56,11 +60,13 @@ export function loadPref<T>(name: string, fallback: T): T {
   }
 }
 
-export function savePref(name: string, value: unknown): void {
+/** Speichert eine Einstellung. false = ging nicht (Speicher voll oder gesperrt). */
+export function savePref(name: string, value: unknown): boolean {
   try {
     localStorage.setItem(`kalender-pref:${name}`, JSON.stringify(value))
+    return true
   } catch {
-    /* ignorieren */
+    return false
   }
 }
 

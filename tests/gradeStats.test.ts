@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { gradeTimeline, overallTrend, runningAverage, trendDelta } from '../src/lib/gradeStats'
+import { overallDelta, gradeTimeline, overallTrend, runningAverage, trendDelta } from '../src/lib/gradeStats'
 
 describe('runningAverage', () => {
   it('ein Punkt pro Datum, gewichtet und chronologisch', () => {
@@ -81,5 +81,20 @@ describe('gradeTimeline', () => {
   })
   it('letzter Schritt = Ende von overallTrend', () => {
     expect(steps.map((s) => s.overallAfter)).toEqual(overallTrend(grades).map((p) => p.value))
+  })
+})
+
+describe('overallDelta', () => {
+  const g = (subject_id: string, date: string, grade: number) => ({ subject_id, date, grade, weight: 1 })
+  it('zeigt kein ▼, wenn nur ein neues Fach mit tieferer Note dazukommt', () => {
+    const grades = [g('d', '2026-10-01', 5), g('m', '2026-10-02', 5), g('neu', '2026-12-10', 4)]
+    // Mit allen Fächern: 5 → (5 + 5 + 4) / 3 = 4.67, also «schlechter»
+    expect(overallDelta(grades, '2026-11-17')).toBe(0)
+  })
+  it('zeigt eine echte Veränderung der bisherigen Fächer', () => {
+    const grades = [g('d', '2026-10-01', 5), g('m', '2026-10-02', 5), g('m', '2026-12-10', 6)]
+    // m: (5 + 6) / 2 = 5.5 → Zeugnis 5.5; Gesamt 5 → 5.25
+    expect(overallDelta(grades, '2026-11-17')).toBe(0.25)
+    expect(overallDelta([g('d', '2026-10-01', 5)], '2026-11-17')).toBeNull()
   })
 })

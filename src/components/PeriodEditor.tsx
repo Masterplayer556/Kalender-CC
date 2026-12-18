@@ -35,6 +35,10 @@ export function PeriodEditor({ request, onClose }: { request: PeriodRequest; onC
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const readOnly = !online || saving
+  // Geöffnet für etwas Bestehendes, das inzwischen weg ist (z. B. auf einem anderen Gerät gelöscht):
+  // nicht still neu anlegen.
+  const [openedExisting] = useState(() => Boolean(existing))
+  const gone = openedExisting && !existing
   const valid = end >= start
   const length = valid ? periodLength({ start_date: start, end_date: end }) : 0
 
@@ -46,6 +50,7 @@ export function PeriodEditor({ request, onClose }: { request: PeriodRequest; onC
 
   async function handleSave(e: FormEvent) {
     e.preventDefault()
+    if (gone) return
     if (!valid) return setError('Das Ende muss am oder nach dem Beginn liegen.')
     setSaving(true)
     setError(null)
@@ -85,7 +90,7 @@ export function PeriodEditor({ request, onClose }: { request: PeriodRequest; onC
 
   return (
     <Modal
-      title={existing ? existing.name : 'Neuer Zeitraum'}
+      title={existing ? existing.name : gone ? 'Zeitraum' : 'Neuer Zeitraum'}
       eyebrow={existing ? meta.label : 'Ferien & freie Tage'}
       icon={meta.icon}
       onClose={onClose}
@@ -101,12 +106,17 @@ export function PeriodEditor({ request, onClose }: { request: PeriodRequest; onC
           <button type="button" className="btn-secondary" onClick={onClose} disabled={saving}>
             Abbrechen
           </button>
-          <button type="submit" form="period-form" className="btn-primary" disabled={readOnly}>
+          <button type="submit" form="period-form" className="btn-primary" disabled={readOnly || gone}>
             {saving ? 'Speichert …' : 'Speichern'}
           </button>
         </>
       }
     >
+      {gone && (
+        <p role="alert" className="mb-4 rounded-xl bg-red-50 p-3 text-sm text-red-900 dark:bg-red-950 dark:text-red-200">
+          Dieser Zeitraum wurde inzwischen gelöscht (z. B. auf einem anderen Gerät). Speichern geht nicht mehr – schliesse das Formular.
+        </p>
+      )}
       {!online && (
         <p className="mb-4 rounded-xl bg-amber-100 p-3 text-sm text-amber-900 dark:bg-amber-950 dark:text-amber-200">
           Offline – Änderungen nicht möglich.

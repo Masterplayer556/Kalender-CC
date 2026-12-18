@@ -52,7 +52,9 @@ export function ToastProvider({ children }: { children: ReactNode }) {
       await toast.action.run()
       close(false)
     } catch (err) {
-      show({ message: (err as Error).message })
+      // Nochmals versuchen können (z. B. «Rückgängig» nach einem Netzabbruch): Die Aktion bleibt, und läuft
+      // die Zeit ab, gilt wieder das ursprüngliche Ende (z. B. Dateien endgültig löschen).
+      show({ ...toast, message: `${(err as Error).message} – nochmals versuchen?` })
     } finally {
       setBusy(false)
     }

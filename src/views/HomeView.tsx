@@ -10,7 +10,7 @@ import { useData } from '../data/DataProvider'
 import { blockTerms, entryColor } from '../lib/categories'
 import { blockEndTime, addDays, countdown, daysBetween, formatDate, formatTime, formatWeekday, isoToLocal, todayKey, weekDays, type DateKey } from '../lib/dates'
 import { gradesInSemester, overallAverage, semesterOf } from '../lib/grades'
-import { overallTrend, trendDelta } from '../lib/gradeStats'
+import { overallDelta, overallTrend } from '../lib/gradeStats'
 import { compareEntries, entryCovers, entryEnd, nextTestDay } from '../lib/grouping'
 import { goldenLabel, goldenState } from '../lib/golden'
 import { overdueEntries, testsAwaitingGrade } from '../lib/overdue'
@@ -64,7 +64,8 @@ export function HomeView({
   const average = overallAverage(semGrades)
   const overall = average?.overall ?? null
   const trend = overallTrend(semGrades)
-  const delta = trendDelta(trend, addDays(today, -30))
+  // Nur Fächer, die schon vor 30 Tagen Noten hatten: ein neues Fach ist keine Verschlechterung
+  const delta = overallDelta(semGrades, addDays(today, -30))
 
   // --- Diese Woche ---
   const week = weekDays(today)

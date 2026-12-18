@@ -18,7 +18,7 @@ export function EntryRow({
   onOpen: () => void
   onEnterGrade?: () => void // zeigt den Knopf "Note eintragen"
 }) {
-  const { subjectById, blocksByEntry, attachmentsByEntry, gradesByEntry, online, setEntryDone } = useData()
+  const { subjectById, blocksByEntry, attachmentsByEntry, gradesByEntry, setEntryDone } = useData()
   const grades = gradesByEntry.get(entry.id) ?? []
   const attachmentCount = attachmentsByEntry.get(entry.id)?.length ?? 0
   const subject = entry.subject_id ? subjectById.get(entry.subject_id) : undefined
@@ -94,7 +94,6 @@ export function EntryRow({
         <button
           className="btn-secondary my-2 mr-2 shrink-0 self-center px-2.5 text-sm sm:px-4"
           aria-label="Note eintragen"
-          disabled={!online}
           onClick={onEnterGrade}
         >
           <Icon name="award" /><span className="hidden sm:inline">Note</span>

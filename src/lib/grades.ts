@@ -39,6 +39,16 @@ export function requiredGrade(grades: Weighted[], target: number, nextWeight: nu
   return neededPoints / nextWeight
 }
 
+/**
+ * Grenzen für requiredGrade mit Toleranz: Kommazahlen rechnen ungenau (6.000000000000007 statt 6, z. B.
+ * mit Gewichten wie 1.2). Ohne Toleranz hiesse es «nicht erreichbar», obwohl genau eine 6 reicht.
+ */
+const EPS = 1e-9
+/** Braucht mehr als eine 6 → nicht erreichbar */
+export const aboveMax = (needed: number) => needed > 6 + EPS
+/** Reicht schon mit einer 1 → jede Note genügt */
+export const atOrBelowMin = (needed: number) => needed <= 1 + EPS
+
 // ---------------------------------------------------------------------
 // Semester: 1. Semester = August–Januar, 2. Semester = Februar–Juli
 // ---------------------------------------------------------------------

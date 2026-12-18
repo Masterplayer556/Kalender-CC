@@ -1,7 +1,7 @@
 // Einträge und Lernzeiten: speichern (Migration 012: in einem Schritt), löschen, wiederherstellen, abhaken.
 
 import { supabase } from '../../lib/supabase'
-import { localToIso } from '../../lib/dates'
+import { localToIso, timeToMinutes } from '../../lib/dates'
 import { addAttachment, deleteAttachments } from './attachments'
 import type { Attachment, Entry, EntryInput, PendingAttachment, StudyBlock, StudyBlockInput } from '../../types'
 
@@ -12,12 +12,16 @@ const GONE_MESSAGE = 'Diesen Eintrag gibt es nicht mehr – er wurde wohl auf ei
 
 /** Lernzeiten aus dem Formular als Zeilen (neue bekommen hier ihre id) */
 export function blockRows(blocks: StudyBlockInput[]): { id: string; starts_at: string; ends_at: string; done: boolean }[] {
-  return blocks.map((b) => ({
-    id: b.id ?? crypto.randomUUID(),
-    starts_at: localToIso(b.date, b.start),
-    ends_at: localToIso(b.date, b.end),
-    done: b.done,
-  }))
+  return blocks.map((b) => {
+    const starts_at = localToIso(b.date, b.start)
+    let ends_at = localToIso(b.date, b.end)
+    // In der Nacht der Zeitumstellung gibt es 02:00–02:59 nicht: 02:00 wird 03:00, und 02:00–03:00 hätte
+    // keine Dauer mehr (danach liesse sich der Eintrag nicht mehr speichern). Dann die Dauer behalten.
+    if (Date.parse(ends_at) <= Date.parse(starts_at)) {
+      ends_at = new Date(Date.parse(starts_at) + (timeToMinutes(b.end) - timeToMinutes(b.start)) * 60_000).toISOString()
+    }
+    return { id: b.id ?? crypto.randomUUID(), starts_at, ends_at, done: b.done }
+  })
 }
 
 /**
@@ -124,12 +128,47 @@ export async function deleteEntry(id: string): Promise<void> {
 /**
  * Stellt einen gelöschten Eintrag samt Lernzeiten wieder her ("Rückgängig").
  * Gleiche ids wie vorher, damit z. B. eine spätere Verknüpfung (Noten, .ics) wieder passt.
+ * Alles in einem Schritt (Datenbank-Funktion restore_entry, Migration 017): Bricht die Verbindung ab, ist
+ * der Eintrag entweder ganz zurück oder gar nicht – nie ohne seine Lernzeiten oder Anhänge.
  */
 export async function restoreEntry(
   entry: Entry,
   blocks: StudyBlock[],
   attachments: Attachment[] = [],
   linkedGradeIds: string[] = [],
+): Promise<void> {
+  const { error } = await supabase.rpc('restore_entry', {
+    p_entry: {
+      id: entry.id,
+      title: entry.title,
+      category: entry.category,
+      subject_id: entry.subject_id,
+      date: entry.date,
+      end_date: entry.end_date ?? null,
+      start_time: entry.start_time,
+      end_time: entry.end_time,
+      notes: entry.notes,
+      done: entry.done,
+      multi_grade: entry.multi_grade ?? false,
+      created_at: entry.created_at,
+    },
+    p_blocks: blocks.map((b) => ({ id: b.id, starts_at: b.starts_at, ends_at: b.ends_at, done: b.done })),
+    p_attachments: attachments.map(({ id, kind, name, url, storage_path, size, mime, created_at }) => ({
+      id, kind, name, url, storage_path, size, mime, created_at,
+    })),
+    p_grade_ids: linkedGradeIds,
+  })
+  // PGRST202 = Funktion unbekannt: 017_restore_entry.sql noch nicht ausgeführt → wie bisher Schritt für Schritt
+  if (error?.code === 'PGRST202') return restoreEntryInSteps(entry, blocks, attachments, linkedGradeIds)
+  if (error) throw error
+}
+
+/** Früherer Weg ohne restore_entry: mehrere Anfragen nacheinander (nicht atomar). */
+async function restoreEntryInSteps(
+  entry: Entry,
+  blocks: StudyBlock[],
+  attachments: Attachment[],
+  linkedGradeIds: string[],
 ): Promise<void> {
   const row = {
     id: entry.id,
@@ -198,5 +237,29 @@ export async function setDoneIfUnchanged(table: 'entries' | 'study_blocks', id: 
   // 42703 = Spalte unbekannt: Lernzeiten ohne updated_at (013_study_blocks_updated_at.sql fehlt) → ohne Prüfung
   if (error?.code === '42703') ({ data, error } = await run(false))
   if (error) throw error
-  return (data ?? []).length > 0
+  if ((data ?? []).length > 0) return true
+  // Nichts geändert: Steht der Haken auf dem Server schon so? Dann kam ein früherer Versuch an (nur die
+  // Antwort ging unterwegs verloren) – kein Konflikt.
+  const { data: row, error: readError } = await supabase.from(table).select('done').eq('id', id).maybeSingle()
+  if (readError) throw readError
+  return (row as { done: boolean } | null)?.done === done
+}
+
+/**
+ * Hat der Eintrag auf dem Server schon genau diesen Stand? (Eine Offline-Speicherung kam an, nur die Antwort
+ * ging verloren – beim nächsten Versuch hiesse es sonst «auf einem anderen Gerät geändert».)
+ */
+export async function entryMatches(id: string, input: EntryInput): Promise<boolean> {
+  const { data, error } = await supabase
+    .from('entries')
+    .select('title, category, subject_id, date, end_date, start_time, end_time, notes, done, multi_grade')
+    .eq('id', id)
+    .maybeSingle()
+  if (error) throw error
+  if (!data) return false
+  const row = data as Record<keyof EntryInput, unknown>
+  const time = (t: unknown) => (typeof t === 'string' ? t.slice(0, 5) : t) // Server: "08:00:00"
+  return (Object.keys(row) as (keyof EntryInput)[]).every((k) =>
+    k === 'start_time' || k === 'end_time' ? time(row[k]) === time(input[k] ?? null) : (row[k] ?? null) === (input[k] ?? null),
+  )
 }

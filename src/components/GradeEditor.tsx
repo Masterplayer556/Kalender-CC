@@ -60,7 +60,12 @@ export function GradeEditor({ request, onClose }: { request: GradeRequest; onClo
   const [weightText, setWeightText] = useState(existing ? formatGrade(existing.weight) : '1')
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const readOnly = !online || saving
+  // Speichern geht auch offline (die Note wartet, bis wieder Internet da ist); Löschen nur online
+  const readOnly = saving
+  // Geöffnet für etwas Bestehendes, das inzwischen weg ist (z. B. auf einem anderen Gerät gelöscht):
+  // nicht still neu anlegen.
+  const [openedExisting] = useState(() => Boolean(existing))
+  const gone = openedExisting && !existing
 
   function validate(): string | null {
     if (!subjectId) return 'Bitte wähle ein Fach.'
@@ -77,6 +82,7 @@ export function GradeEditor({ request, onClose }: { request: GradeRequest; onClo
 
   async function handleSave(e: FormEvent) {
     e.preventDefault()
+    if (gone) return
     const problem = validate()
     if (problem) return setError(problem)
     setSaving(true)
@@ -115,7 +121,7 @@ export function GradeEditor({ request, onClose }: { request: GradeRequest; onClo
 
   return (
     <Modal
-      title={existing ? 'Note bearbeiten' : 'Neue Note'}
+      title={existing || gone ? 'Note bearbeiten' : 'Neue Note'}
       eyebrow={subjects.find((s) => s.id === subjectId)?.name ?? 'Noten'}
       icon="award"
       onClose={onClose}
@@ -123,7 +129,7 @@ export function GradeEditor({ request, onClose }: { request: GradeRequest; onClo
       footer={
         <>
           {existing && (
-            <button type="button" className="btn-danger" onClick={handleDelete} disabled={readOnly}>
+            <button type="button" className="btn-danger" onClick={handleDelete} disabled={readOnly || !online}>
               Löschen
             </button>
           )}
@@ -131,15 +137,20 @@ export function GradeEditor({ request, onClose }: { request: GradeRequest; onClo
           <button type="button" className="btn-secondary" onClick={onClose} disabled={saving}>
             Abbrechen
           </button>
-          <button type="submit" form="grade-form" className="btn-primary" disabled={readOnly}>
+          <button type="submit" form="grade-form" className="btn-primary" disabled={readOnly || gone}>
             {saving ? 'Speichert …' : 'Speichern'}
           </button>
         </>
       }
     >
+      {gone && (
+        <p role="alert" className="mb-4 rounded-xl bg-red-50 p-3 text-sm text-red-900 dark:bg-red-950 dark:text-red-200">
+          Diese Note wurde inzwischen gelöscht (z. B. auf einem anderen Gerät). Speichern geht nicht mehr – schliesse das Formular.
+        </p>
+      )}
       {!online && (
         <p className="mb-4 rounded-xl bg-amber-100 p-3 text-sm text-amber-900 dark:bg-amber-950 dark:text-amber-200">
-          Offline – Änderungen nicht möglich.
+          Offline – die Note wird gespeichert, sobald du wieder online bist. Löschen geht nur mit Internet.
         </p>
       )}
 

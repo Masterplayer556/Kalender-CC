@@ -21,11 +21,13 @@ import {
   overallAverage,
   pickSemester,
   semesterChoice,
+  semesterLabel,
   semesterOf,
   semesterRange,
 } from '../lib/grades'
-import { overallTrend, trendDelta } from '../lib/gradeStats'
+import { overallDelta, overallTrend } from '../lib/gradeStats'
 import { OVERALL, asTargets, plannedTests, withTarget } from '../lib/targets'
+import type { Entry } from '../types'
 
 const ALL = ALL_SEMESTERS
 
@@ -38,7 +40,7 @@ export function GradesView({
   onGoSubjects: () => void
   onOpenTimeline: () => void // Seite "Verlauf": ganzer Verlauf mit allen Zeitpunkten
 }) {
-  const { grades, gradesMissing, subjects, entries, gradesByEntry, online, prefs, setPref } = useData()
+  const { grades, gradesMissing, subjects, entries, gradesByEntry, prefs, setPref } = useData()
   const today = todayKey()
   const current = semesterOf(today)
   // Gewähltes Semester: auf allen Geräten gleich (Einstellung "gradeSemester")
@@ -49,15 +51,18 @@ export function GradesView({
   const targets = asTargets(prefs.gradeTargets)
   const setTarget = (key: string, v: number | null) => setPref('gradeTargets', withTarget(targets, key, v))
 
-  // Alle Semester, in denen es Noten gibt, plus das aktuelle – neueste zuerst
+  // Alle Semester, in denen es Noten gibt, plus das aktuelle und das gewählte (auch wenn dort keine Noten
+  // mehr sind – sonst zeigte die Auswahl ein anderes Semester, als die Seite und die BM-Kreuze benutzen)
+  // – neueste zuerst
   const semesterOptions = useMemo(() => {
     const map = new Map([[current.key, current.label]])
     for (const g of grades) {
       const s = semesterOf(g.date)
       map.set(s.key, s.label)
     }
+    if (semester !== ALL && !map.has(semester)) map.set(semester, semesterLabel(semester))
     return [...map].sort((a, b) => b[0].localeCompare(a[0]))
-  }, [grades, current.key, current.label])
+  }, [grades, current.key, current.label, semester])
 
   const visible = gradesInSemester(grades, semester)
   const bySubject = groupBySubject(visible)
@@ -70,13 +75,23 @@ export function GradesView({
   const reportGrades = withGrades.map((s) => average!.reports.get(s.id)!)
   const insufficient = reportGrades.filter((x) => x < 4).length
   const trend = overallTrend(visible)
-  const delta = trendDelta(trend, addDays(today, -30))
+  // Nur Fächer, die schon vor 30 Tagen Noten hatten: ein neues Fach ist keine Verschlechterung
+  const delta = overallDelta(visible, addDays(today, -30))
 
-  // Tests im Kalender, die bis zum Ende des gewählten Semesters noch kommen und noch keine Note haben
+  // Planen (Ziele, Rechner, geplante Tests) geht nur fürs laufende oder ein kommendes Halbjahr.
+  // "Alle Noten" plant mit dem aktuellen Halbjahr; ein vergangenes ist abgeschlossen.
+  const planSemester = semester === ALL ? current.key : semester
+  const [planStart, planEnd] = semesterRange(planSemester)
+  const planning = planEnd >= today
+  // Tests im Kalender, die bis zum Ende dieses Halbjahrs noch kommen und noch keine Note haben
   const planned = useMemo(
-    () => plannedTests(entries, new Set(gradesByEntry.keys()), today, semesterRange(semester === ALL ? current.key : semester)[1]),
-    [entries, gradesByEntry, today, semester, current.key],
+    () =>
+      planning
+        ? plannedTests(entries, new Set(gradesByEntry.keys()), planStart > today ? planStart : today, planEnd)
+        : new Map<string, Entry[]>(),
+    [entries, gradesByEntry, today, planning, planStart, planEnd],
   )
+  const planBySubject = semester === ALL ? groupBySubject(gradesInSemester(grades, current.key)) : bySubject
 
   // Gemeinsame Zeitachse für alle Fach-Graphen: von der ersten Note bis heute (höchstens Semesterende)
   const range = useMemo((): [DateKey, DateKey] | undefined => {
@@ -139,7 +154,7 @@ export function GradesView({
             <div className="flex flex-wrap items-center gap-1.5 text-sm">
               <span className="muted">Noch ohne Noten:</span>
               {withoutGrades.map((s) => (
-                <button key={s.id} className="chip border-(--line)" disabled={!online} onClick={() => onOpenGrade({ subjectId: s.id })}>
+                <button key={s.id} className="chip border-(--line)" onClick={() => onOpenGrade({ subjectId: s.id })}>
                   <span className="h-2.5 w-2.5 rounded-full" style={{ background: s.color }} />
                   {s.name} +
                 </button>
@@ -235,6 +250,8 @@ export function GradesView({
               index={i + 1}
               target={targets[s.id]}
               planned={planned.get(s.id) ?? []}
+              planGrades={planning ? (planBySubject.get(s.id) ?? null) : null}
+              planScope={semester === ALL ? current.label : undefined}
               onTarget={(v) => setTarget(s.id, v)}
               onOpenGrade={onOpenGrade}
             />

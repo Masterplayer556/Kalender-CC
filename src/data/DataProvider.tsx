@@ -19,8 +19,8 @@ import * as api from './api'
 import { outboxNotice, sendOutboxOp } from './outboxSync'
 import { useOnline } from './useOnline'
 import { useRealtime, type RealtimeTable } from './useRealtime'
-import { loadPref, loadSnapshot, savePref, saveSnapshot } from '../lib/cache'
-import { applyOutbox, asOutbox, dequeue, enqueue as enqueueOp, isRetryable, type OutboxOp } from '../lib/outbox'
+import { clearSnapshot, loadPref, loadSnapshot, savePref, saveSnapshot } from '../lib/cache'
+import { applyGradeOutbox, applyOutbox, asOutbox, dequeue, enqueue as enqueueOp, isRetryable, type OutboxOp } from '../lib/outbox'
 import { asQueue, dueItems, enqueue, type PurgeItem } from '../lib/purge'
 import { shouldReloadOnReturn } from '../lib/refresh'
 import { friendlyError } from '../lib/supabase'
@@ -55,6 +55,21 @@ import type {
   StudyBlockInput,
   Subject,
 } from '../types'
+
+/**
+ * Offline-Warteschlangen, die sich nicht speichern liessen (Gerätespeicher voll), pro Schlüssel. Sonst wäre die
+ * Änderung beim nächsten Lesen still weg (und der Zähler zeigte sie trotzdem als wartend).
+ */
+const outboxInMemory = new Map<string, OutboxOp[]>()
+
+/**
+ * Warteschlange nur in einem Tab gleichzeitig senden: Sonst schicken zwei offene Tabs (oder App und Browser)
+ * dieselbe Änderung doppelt. Der zweite Tab wartet und liest danach die schon geleerte Warteschlange.
+ */
+function withOutboxLock(key: string, run: () => Promise<void>): Promise<void> {
+  const locks = typeof navigator !== 'undefined' ? navigator.locks : undefined
+  return locks ? locks.request(`kalender-${key}`, run) : run()
+}
 
 interface DataValue {
   subjects: Subject[]
@@ -146,7 +161,7 @@ export function DataProvider({ userId, children }: { userId: string; children: R
   const cached = useMemo(() => loadSnapshot(userId), [userId])
   // Offline-Warteschlange: liegt im localStorage, übersteht also das Schliessen der App
   const outboxKey = `outbox:${userId}`
-  const readOutbox = useCallback(() => asOutbox(loadPref(outboxKey, [])), [outboxKey])
+  const readOutbox = useCallback(() => outboxInMemory.get(outboxKey) ?? asOutbox(loadPref(outboxKey, [])), [outboxKey])
   // Beim Start: Daten aus dem Cache plus die noch wartenden Offline-Änderungen
   const initial = useMemo(
     () => applyOutbox({ entries: cached?.entries ?? [], blocks: cached?.blocks ?? [] }, readOutbox(), userId),
@@ -164,7 +179,8 @@ export function DataProvider({ userId, children }: { userId: string; children: R
   }, [entries, blocks])
   const [pendingChanges, setPendingChanges] = useState(() => readOutbox().length)
   const [syncNotice, setSyncNotice] = useState<string | null>(null)
-  const [grades, setGrades] = useState<Grade[]>(cached?.grades ?? [])
+  // Offline eingetragene Noten, die noch warten, gleich mit anzeigen (I13)
+  const [grades, setGrades] = useState<Grade[]>(() => applyGradeOutbox(cached?.grades ?? [], readOutbox(), userId))
   const [gradesMissing, setGradesMissing] = useState(cached?.gradesMissing ?? false)
   const [attachments, setAttachments] = useState<Attachment[]>(cached?.attachments ?? [])
   const [periods, setPeriods] = useState<Period[]>(cached?.periods ?? [])
@@ -263,11 +279,23 @@ export function DataProvider({ userId, children }: { userId: string; children: R
   // --- Offline-Warteschlange für Einträge und Lernzeiten (lib/outbox.ts) ---
   const writeOutbox = useCallback(
     (queue: OutboxOp[]) => {
-      savePref(outboxKey, queue)
+      let saved = savePref(outboxKey, queue)
+      if (!saved) {
+        // Speicher voll: Platz schaffen. Die Offline-Kopie der Daten lässt sich neu laden, die Änderung nicht.
+        clearSnapshot(userId)
+        saved = savePref(outboxKey, queue)
+      }
+      if (saved) outboxInMemory.delete(outboxKey)
+      else outboxInMemory.set(outboxKey, queue)
+      if (!saved && queue.length > 0) {
+        setSyncNotice('Der Speicher auf diesem Gerät ist voll: Offline-Änderungen gehen verloren, wenn du die App schliesst, bevor sie hochgeladen sind.')
+      }
       setPendingChanges(queue.length)
     },
-    [outboxKey],
+    [outboxKey, userId],
   )
+  /** Änderungen, die gerade direkt (nicht über die Warteschlange) gesendet werden */
+  const sending = useRef<OutboxOp[]>([])
   const inflight = useRef<string | undefined>(undefined) // key der Änderung, die gerade gesendet wird
   /** Änderung in die Warteschlange stellen und sofort anzeigen */
   const queueChange = useCallback(
@@ -280,13 +308,17 @@ export function DataProvider({ userId, children }: { userId: string; children: R
       blocksRef.current = next.blocks
       setEntries(next.entries)
       setBlocks(next.blocks)
+      if (op.kind === 'saveGrade') {
+        delete loadedJson.current.grades
+        setGrades((list) => applyGradeOutbox(list, [op], userId))
+      }
     },
     [readOutbox, writeOutbox, userId],
   )
   const outboxQueue = useRef<Promise<void>>(Promise.resolve())
   /** Wartende Änderungen der Reihe nach senden. Netzfehler: bleiben für später; andere Fehler: Hinweis. */
   const flushOutbox = useCallback(() => {
-    const job = outboxQueue.current.then(async () => {
+    const job = outboxQueue.current.then(() => withOutboxLock(outboxKey, async () => {
       let skipped = 0
       const failed: string[] = []
       while (navigator.onLine) {
@@ -306,10 +338,10 @@ export function DataProvider({ userId, children }: { userId: string; children: R
       }
       const notice = outboxNotice(skipped, failed)
       if (notice) setSyncNotice(notice)
-    })
+    }))
     outboxQueue.current = job.catch(() => {})
     return outboxQueue.current
-  }, [readOutbox, writeOutbox])
+  }, [readOutbox, writeOutbox, outboxKey])
 
   // Mehrere Ladevorgänge können sich überholen (z. B. App kommt in den Vordergrund, während gerade
   // gespeichert wird). Pro Tabelle darf nur die zuletzt gestartete Abfrage den Stand setzen – sonst könnte
@@ -384,12 +416,13 @@ export function DataProvider({ userId, children }: { userId: string; children: R
           else Object.assign(s, { [k]: data[k] })
         }
         // Was noch wartet (z. B. gerade offline abgehakt), bleibt sichtbar
-        const shown = applyOutbox({ entries: s.entries, blocks: s.blocks }, readOutbox(), userId)
+        const shown = applyOutbox({ entries: s.entries, blocks: s.blocks }, [...readOutbox(), ...sending.current], userId)
         // Nur geänderte Tabellen übernehmen (Flags wie gradesMissing ändern sich ohnehin nur selten)
         if (changed('subjects', s.subjects)) setSubjects(s.subjects)
         if (changed('entries', shown.entries)) setEntries(shown.entries)
         if (changed('blocks', shown.blocks)) setBlocks(shown.blocks)
-        if (changed('grades', s.grades)) setGrades(s.grades)
+        const shownGrades = applyGradeOutbox(s.grades, [...readOutbox(), ...sending.current], userId)
+        if (changed('grades', shownGrades)) setGrades(shownGrades)
         if (changed('attachments', s.attachments)) setAttachments(s.attachments)
         if (changed('periods', s.periods)) setPeriods(s.periods)
         if (changed('bm', s.bm)) setBm(s.bm)
@@ -492,7 +525,15 @@ export function DataProvider({ userId, children }: { userId: string; children: R
         return
       }
       try {
-        await send()
+        // Solange die Anfrage unterwegs ist, legt jedes Laden diese Änderung über den Server-Stand – sonst
+        // setzte ein Laden dazwischen (Realtime-Echo eines anderen Hakens, Rückkehr in die App) den Haken
+        // kurz zurück, und er flackerte.
+        sending.current = [...sending.current, op]
+        try {
+          await send()
+        } finally {
+          sending.current = sending.current.filter((o) => o !== op)
+        }
       } catch (err) {
         if (canQueue && isRetryable(err)) {
           queueChange(op) // kommt später nochmals
@@ -615,7 +656,16 @@ export function DataProvider({ userId, children }: { userId: string; children: R
       },
       saveSubject: (id: string | null, name: string, color: string) => mutate(() => api.saveSubject(id, name, color)),
       deleteSubject: (id: string) => mutate(() => api.deleteSubject(id)),
-      saveGrade: (id: string | null, input: GradeInput) => mutate(() => api.saveGrade(id, input)),
+      // Noten: auch offline (I13). Die id steht schon auf dem Gerät fest, damit ein späteres Nachsenden nichts
+      // doppelt anlegt; offline wartet die Note in derselben Warteschlange wie Einträge und Haken.
+      saveGrade: (id: string | null, input: GradeInput) => {
+        const gradeId = id ?? crypto.randomUUID()
+        const op: OutboxOp = { kind: 'saveGrade', key: crypto.randomUUID(), id: gradeId, create: !id, grade: input, at: Date.now() }
+        return sendOrQueue(op, async () => {
+          if ((await api.saveGradeRow(gradeId, !id, input)) === 'gone')
+            throw new Error('Diese Note gibt es nicht mehr – sie wurde wohl auf einem anderen Gerät gelöscht.')
+        })
+      },
       deleteGrade: (id: string) => mutate(() => api.deleteGrade(id)),
       restoreGrade: (grade: Grade) => mutate(() => api.restoreGrade(grade)),
       savePeriod: (id: string | null, input: PeriodInput) => mutate(() => api.savePeriod(id, input)),

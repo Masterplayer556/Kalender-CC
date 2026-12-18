@@ -14,6 +14,7 @@ import { SideRail, TabBar } from './components/Nav'
 import { ThemeProvider } from './components/ThemeProvider'
 import { ThemeSync } from './components/ThemeSync'
 import { Celebration } from './components/Celebration'
+import { Icon } from './components/Icon'
 import { SunLoader } from './components/SunLoader'
 import { UpdateBanner } from './components/UpdateBanner'
 import { HomeView } from './views/HomeView'
@@ -77,7 +78,7 @@ function AuthGate() {
 }
 
 function Shell() {
-  const { entries, blocks, subjects, loading, online, prefs, setPref } = useData()
+  const { entries, blocks, subjects, loading, online, prefs, setPref, lastSync, error, reload } = useData()
   const [route, navigate] = useRoute()
   const [search, setSearch] = useState('')
   // Filter und zuletzt benutzte Kalender-Ansicht: auf allen Geräten gleich
@@ -289,6 +290,23 @@ function Shell() {
           <main ref={mainRef} className="relative min-h-0 min-w-0 flex-1 overflow-hidden">
             {loading ? (
               <SunLoader label="Lädt Einträge …" />
+            ) : !lastSync && (error || !online) ? (
+              // Noch nie geladen und kein Offline-Stand auf dem Gerät: Die Ansichten hätten nur leere Listen und
+              // sagten z. B. «Kein Test – Geniess es!», obwohl die Daten bloss nicht geladen werden konnten.
+              <div role="alert" className="mx-auto flex h-full max-w-md flex-col items-center justify-center gap-3 p-6 text-center">
+                <Icon name="alert" className="h-10 w-10 text-slate-400" />
+                <h2 className="text-lg font-bold">Deine Einträge sind noch nicht da</h2>
+                <p className="muted text-sm">
+                  {online
+                    ? 'Sie konnten nicht geladen werden. Versuch es gleich nochmals.'
+                    : 'Ohne Internet gibt es auf diesem Gerät noch keinen gespeicherten Stand. Sobald du online bist, lädt die App sie.'}
+                </p>
+                {online && (
+                  <button className="btn-primary" onClick={reload}>
+                    Erneut versuchen
+                  </button>
+                )}
+              </div>
             ) : (
               // Als Liste mit key: React behält die alte Ansicht (samt Scroll-Position) als `leaving`,
               // die neue wird frisch aufgebaut → beide Animationen laufen gleichzeitig.

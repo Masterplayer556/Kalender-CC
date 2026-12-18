@@ -67,6 +67,23 @@ const renderEditor = (onClose = vi.fn()) =>
   )
 
 describe('Eintrag-Formular', () => {
+  it('legt einen anderswo gelöschten Eintrag beim Speichern nicht neu an', async () => {
+    const { rerender } = renderEditor()
+    // Ein anderes Gerät löscht den Eintrag, während das Formular offen ist
+    fake.value = { ...fake.value, entryById: new Map(), blocksByEntry: new Map() }
+    rerender(
+      <ToastProvider>
+        <EntryEditor request={{ entryId: 'e1' }} onClose={() => {}} onOpenGrade={() => {}} />
+      </ToastProvider>,
+    )
+    expect(screen.getByRole('alert').textContent).toMatch(/inzwischen gelöscht/)
+    expect(screen.getByRole('heading', { name: 'Eintrag bearbeiten' })).toBeTruthy()
+    const save = screen.getByRole('button', { name: 'Speichern' }) as HTMLButtonElement
+    expect(save.disabled).toBe(true)
+    fireEvent.submit(document.getElementById('entry-form')!)
+    expect(saveEntry).not.toHaveBeenCalled()
+  })
+
   it('speichert mit Titel, Lernzeit und ohne gelöschte Lernzeiten', async () => {
     const onClose = vi.fn()
     renderEditor(onClose)
