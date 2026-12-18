@@ -20,7 +20,7 @@ export function StatusBanner() {
   if (!online) {
     return (
       <div role="status" className="bg-amber-100 px-3 py-2 text-sm text-amber-900 dark:bg-amber-950 dark:text-amber-200">
-        <strong>Offline</strong> – Abhaken und Einträge werden gespeichert, sobald du wieder online bist.{pending} {stand}
+        <strong>Offline</strong> – Abhaken, Einträge und Noten werden gespeichert, sobald du wieder online bist.{pending} {stand}
       </div>
     )
   }
