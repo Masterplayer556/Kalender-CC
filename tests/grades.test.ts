@@ -178,8 +178,11 @@ describe('canGradeTest', () => {
   it('Test in der Vergangenheit → verknüpfbar', () => {
     expect(canGradeTest('2026-12-09', '2026-12-10')).toBe(true)
   })
-  it('Test heute oder später → nicht verknüpfbar', () => {
-    expect(canGradeTest('2026-12-10', '2026-12-10')).toBe(false)
+  it('Test heute → verknüpfbar (Note kann am selben Tag kommen)', () => {
+    expect(canGradeTest('2026-12-10', '2026-12-10')).toBe(true)
+  })
+  it('Test später → nicht verknüpfbar', () => {
+    expect(canGradeTest('2026-12-11', '2026-12-10')).toBe(false)
     expect(canGradeTest('2027-01-15', '2026-12-10')).toBe(false)
   })
 })

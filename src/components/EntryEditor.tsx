@@ -90,7 +90,7 @@ export function EntryEditor({
   const [keptAttachments, setKeptAttachments] = useState<Attachment[]>(savedAttachments)
   const [pendingAttachments, setPendingAttachments] = useState<PendingAttachment[]>([])
   const linkedGrades = editingId ? (gradesByEntry.get(editingId) ?? []) : []
-  // Eine Note gibt es erst nach dem Test (gespeichertes Datum vor heute)
+  // Eine Note gibt es erst ab dem Testtag (gespeichertes Datum heute oder früher)
   const testOver = !!existing && canGradeTest(existing.date, todayKey())
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -435,7 +435,7 @@ export function EntryEditor({
                   type="button"
                   className="btn-secondary"
                   disabled={!multiGrade || !existing?.multi_grade || !testOver}
-                  title={!testOver ? 'Erst nach dem Test' : multiGrade && !existing?.multi_grade ? 'Zuerst speichern' : undefined}
+                  title={!testOver ? 'Erst ab dem Testtag' : multiGrade && !existing?.multi_grade ? 'Zuerst speichern' : undefined}
                   onClick={() => onOpenGrade({ entryId: editingId })}
                 >
                   <Icon name="plus" className="h-4 w-4" /> weitere Note
@@ -458,7 +458,7 @@ export function EntryEditor({
               </>
             ) : (
               <>
-                <span className="text-sm text-slate-500">{testOver ? 'noch keine' : 'erst nach dem Test'}</span>
+                <span className="text-sm text-slate-500">{testOver ? 'noch keine' : 'erst ab dem Testtag'}</span>
                 <div className="flex-1" />
                 <button
                   type="button"

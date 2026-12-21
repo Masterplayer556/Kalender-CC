@@ -175,9 +175,9 @@ export function gradeLabel(x: number): string {
 }
 
 /**
- * Darf eine Note mit diesem Test verknüpft werden? Erst, wenn der Test vorbei ist
- * (Testdatum vor heute) – für einen Test im Januar gibt es heute noch keine Note.
+ * Darf eine Note mit diesem Test verknüpft werden? Ab dem Testtag (Testdatum heute oder früher) –
+ * manchmal kommt die Note noch am selben Tag. Für einen Test im Januar gibt es heute noch keine Note.
  */
 export function canGradeTest(testDate: string, today: string): boolean {
-  return testDate < today
+  return testDate <= today
 }
