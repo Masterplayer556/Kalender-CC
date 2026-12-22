@@ -111,6 +111,35 @@ describe('Eintrag-Formular', () => {
     expect(blocks[0].date).toBe('2026-12-10') // 08.12. + 2 Tage
   })
 
+  it('markiert nur einen im Formular geänderten Lernzeit-Haken (KA-B1)', async () => {
+    const zweite = { ...block, id: 'b2', starts_at: '2026-12-09T16:00:00Z', ends_at: '2026-12-09T17:00:00Z' }
+    fake.value = { ...fake.value, blocksByEntry: new Map([[entry.id, [block, zweite]]]) }
+    saveEntry.mockRejectedValueOnce(new Error('Anhang fehlgeschlagen')) // Lernzeiten können schon gespeichert sein
+    renderEditor()
+    const haken = screen.getAllByRole('checkbox', { name: 'erledigt' })
+    const ersteLernzeit = haken.find((c) => !c.classList.contains('switch'))! // Schalter = Eintrag selbst
+    await userEvent.click(ersteLernzeit)
+    await userEvent.click(screen.getByRole('button', { name: 'Speichern' }))
+    const sent = (call: number) => saveEntry.mock.calls[call][2].map((b: { id: string; done: boolean; doneChanged: boolean }) => [b.id, b.done, b.doneChanged])
+    expect(sent(0)).toEqual([['b1', true, true], ['b2', false, false]])
+    // Zurückgenommen nach dem gescheiterten Versuch: muss trotzdem mit
+    await userEvent.click(ersteLernzeit)
+    await userEvent.click(screen.getByRole('button', { name: 'Speichern' }))
+    expect(sent(1)).toEqual([['b1', false, true], ['b2', false, false]])
+  })
+
+  it('«für mehrere Noten» lässt sich mit mehreren Noten nicht ausschalten, aber einschalten (KA-B5)', () => {
+    const noten = ['g1', 'g2'].map((id) => ({ id, title: id, grade: 5, weight: 1, entry_id: 'e1' }))
+    const schalter = () => screen.getByRole('checkbox', { name: /für mehrere Noten/ }) as HTMLInputElement
+    fake.value = { ...fake.value, gradesByEntry: new Map([['e1', noten]]), entryById: new Map([['e1', { ...entry, multi_grade: true }]]) }
+    const { unmount } = renderEditor()
+    expect([schalter().checked, schalter().disabled]).toEqual([true, true])
+    unmount()
+    fake.value = { ...fake.value, entryById: new Map([['e1', { ...entry, multi_grade: false }]]) }
+    renderEditor()
+    expect([schalter().checked, schalter().disabled]).toEqual([false, false])
+  })
+
   it('leerer Titel → Hinweis statt Speichern', async () => {
     renderEditor()
     await userEvent.clear(screen.getByLabelText('Titel'))

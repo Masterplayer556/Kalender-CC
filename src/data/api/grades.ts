@@ -19,7 +19,9 @@ export async function saveGradeRow(id: string, create: boolean, input: GradeInpu
   if (create) {
     const { error } = await supabase.from('grades').insert({ id, ...input })
     if (!error) return 'saved'
-    if (error.code !== '23505') throw error // 23505 = id gibt es schon: früherer Versuch kam an → aktualisieren
+    // 23505 = id gibt es schon: früherer Versuch kam an → aktualisieren. Denselben Code meldet die Datenbank, wenn
+    // der verknüpfte Test schon eine andere Note hat (grades_entry_unique) – dann ist die Note nicht gespeichert.
+    if (error.code !== '23505' || /grades_entry_unique/.test(error.message)) throw error
   }
   const { data, error } = await supabase.from('grades').update(input).eq('id', id).select('id')
   if (error) throw error

@@ -9,6 +9,7 @@ import {
   sameLine,
   countdownTarget,
   lastWeekdayBefore,
+  movedCountdown,
   localDateTimeMs,
   splitRemaining,
   upcomingFerien,
@@ -52,6 +53,18 @@ describe('Ferien-Countdown', () => {
     expect(holidayStatus(all, '2026-12-08', chosen)).toMatchObject({ state: 'upcoming', period: sport, daysUntil: 60 })
     expect(chosenFerien(all, '2026-12-08', { periodId: 'Herbstferien', times: {} })).toBeNull()
     expect(holidayStatus(all, '2026-12-08', null)).toMatchObject({ period: winter, daysUntil: 16 })
+  })
+
+  it('verschobene Ferien nehmen den eingestellten Moment mit (KA-B10)', () => {
+    // Sportferien ab Sa 6.2.2027, eingestellt Fr 5.2. 15:10
+    const pref = { periodId: 'Sportferien', times: { Sportferien: '2027-02-05T15:10', Winterferien: '2026-12-23T12:00' } }
+    const at = (start: string, p = pref) => movedCountdown(p, sport, start)?.times.Sportferien
+    expect(at('2027-02-13')).toBe('2027-02-12T15:10') // eine Woche später
+    expect(at('2027-02-08')).toBe('2027-02-05T15:10') // ab Montag: weiterhin der Freitag davor
+    expect(at('2027-02-13', { ...pref, times: { ...pref.times, Sportferien: '2027-02-04T12:00' } })).toBe('2027-02-11T12:00') // anderer Tag
+    expect(movedCountdown(pref, sport, '2027-02-13')).toMatchObject({ periodId: 'Sportferien', times: { Winterferien: '2026-12-23T12:00' } })
+    expect(movedCountdown(pref, sport, sport.start_date)).toBeNull()
+    expect(movedCountdown({ periodId: null, times: {} }, sport, '2027-02-13')).toBeNull()
   })
 
   it('Beginn: eingestellte Uhrzeit oder Mitternacht des ersten Ferientags', () => {

@@ -81,6 +81,21 @@ describe('Warteschlange zusammenfassen', () => {
     q = enqueue(q, done('blockDone', 'b1', true))
     expect(q).toHaveLength(1)
     expect((q[0] as SaveEntryOp).blocks[0].done).toBe(true)
+    expect((q[0] as SaveEntryOp).blocks[0].done_changed).toBe(true) // sonst liesse der Server den Haken weg (018)
+  })
+
+  it('wartender Haken geht beim Speichern des Formulars nicht verloren (KA-B1)', () => {
+    const b = { id: 'b1', starts_at: 'x', ends_at: 'y', done: false }
+    // Formular schon offen, dann abgehakt: Das Formular kennt den Haken nicht und hat ihn nicht geändert
+    let q = enqueue([], done('blockDone', 'b1', true))
+    q = enqueue(q, save('e1', { blocks: [b] }))
+    expect((q[0] as SaveEntryOp).blocks).toEqual([{ ...b, done: true, done_changed: true }])
+    // auch beim nächsten Speichern nicht
+    q = enqueue(q, save('e1', { blocks: [b] }))
+    expect((q[0] as SaveEntryOp).blocks).toEqual([{ ...b, done: true, done_changed: true }])
+    // im Formular bewusst geändert: das Formular zählt
+    q = enqueue(q, save('e1', { blocks: [{ ...b, done_changed: true }] }))
+    expect((q[0] as SaveEntryOp).blocks).toEqual([{ ...b, done_changed: true }])
   })
 
   it('Speichern ersetzt frühere Haken und frühere Speicher-Änderungen desselben Eintrags', () => {
@@ -166,6 +181,14 @@ describe('Wartende Änderungen anzeigen', () => {
     expect(r.blocks.map((b) => b.id)).toEqual(['b3', 'b2']) // b1 entfernt, nach Zeit sortiert
     expect(r.blocks[0]).toMatchObject({ entry_id: 'e1', user_id: 'u' })
   })
+  it('im Formular nicht geänderter Haken: der Stand des Servers bleibt sichtbar (KA-B1)', () => {
+    const abgehakt = { entries: data.entries, blocks: [block('b1', 'e1', { done: true })] }
+    const row = { id: 'b1', starts_at: '2026-11-30T16:00:00.000Z', ends_at: '2026-11-30T17:00:00.000Z', done: false }
+    expect(applyOutbox(abgehakt, [save('e1', { blocks: [row] })], 'u').blocks[0].done).toBe(true)
+    const geaendert = applyOutbox(abgehakt, [save('e1', { blocks: [{ ...row, done_changed: true }] })], 'u').blocks[0]
+    expect(geaendert.done).toBe(false)
+    expect(geaendert).not.toHaveProperty('done_changed')
+  })
   it('neuer Eintrag erscheint an der richtigen Stelle', () => {
     const r = applyOutbox(data, [save('neu', { create: true, entry: input({ date: '2026-12-03' }), at: Date.UTC(2026, 10, 26) })], 'u')
     expect(r.entries.map((e) => e.id)).toEqual(['e1', 'neu', 'e2'])
@@ -211,6 +234,19 @@ describe('Noten offline (I13)', () => {
     expect(q).toHaveLength(1)
     expect(q[0]).toMatchObject({ kind: 'saveGrade', id: 'g1', create: true, grade: { grade: 5.5 } })
     expect(asOutbox(JSON.parse(JSON.stringify(q)))).toHaveLength(1)
+  })
+
+  it('eine Note bleibt hinter ihrem offline angelegten Test, auch wenn dieser nochmals gespeichert wird (KA-B3)', () => {
+    let q = enqueue([], save('neu', { create: true }))
+    q = enqueue(q, saveG('g1', true, { entry_id: 'neu' }))
+    q = enqueue(q, save('neu', { entry: input({ title: 'Geändert' }) }))
+    expect(q.map((o) => `${o.kind}:${o.id}`)).toEqual(['saveEntry:neu', 'saveGrade:g1'])
+    expect(q[0]).toMatchObject({ create: true, entry: { title: 'Geändert' } })
+    // Umgekehrt: Eine wartende Note, die erst danach verknüpft wird, rückt hinter den Test
+    let r = enqueue([], saveG('g1', true))
+    r = enqueue(r, save('neu', { create: true }))
+    r = enqueue(r, saveG('g1', false, { entry_id: 'neu' }))
+    expect(r.map((o) => `${o.kind}:${o.id}`)).toEqual(['saveEntry:neu', 'saveGrade:g1'])
   })
 
   it('zeigt neue und geänderte Noten sofort, eine anderswo gelöschte nicht', () => {

@@ -37,6 +37,12 @@ it('stellt Eintrag, Lernzeiten und Noten-Verknüpfung in einem Aufruf wieder her
   expect(db.inserts).toEqual([])
 })
 
+it('schaltet «für mehrere Noten» ein, wenn mehrere Noten zurückkommen (KA-B5)', async () => {
+  db.rpc.mockResolvedValue({ data: null, error: null })
+  await restoreEntry({ ...entry, multi_grade: false }, [], [], ['g1', 'g2'])
+  expect(db.rpc.mock.calls[0]![1].p_entry.multi_grade).toBe(true)
+})
+
 it('fällt ohne Migration 017 auf die einzelnen Schritte zurück', async () => {
   db.rpc.mockResolvedValue({ data: null, error: { code: 'PGRST202', message: 'unknown function' } })
   await restoreEntry(entry, [block])

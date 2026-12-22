@@ -99,6 +99,7 @@ export interface StudyBlockInput {
   start: string // "HH:MM"
   end: string // "HH:MM"
   done: boolean
+  doneChanged?: boolean // Haken im Formular geändert (oder neue Lernzeit): nur dann speichert ihn der Server
 }
 
 /** Art eines Zeitraums: Ferien, einzelne schulfreie Tage, Lager/Reise/Projektwoche */

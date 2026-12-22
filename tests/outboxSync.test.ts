@@ -1,10 +1,10 @@
 // Senden der Offline-Warteschlange: ein inzwischen gelöschtes Fach verwirft den Eintrag nicht.
 import { beforeEach, expect, it, vi } from 'vitest'
-import type { SaveEntryOp } from '../src/lib/outbox'
+import type { OutboxOp, SaveEntryOp } from '../src/lib/outbox'
 
-const api = vi.hoisted(() => ({ saveEntryRows: vi.fn(), setDoneIfUnchanged: vi.fn(), entryMatches: vi.fn() }))
+const api = vi.hoisted(() => ({ saveEntryRows: vi.fn(), setDoneIfUnchanged: vi.fn(), entryMatches: vi.fn(), saveGradeRow: vi.fn() }))
 vi.mock('../src/data/api', () => api)
-const { sendOutboxOp } = await import('../src/data/outboxSync')
+const { outboxNotice, sendOutboxOp } = await import('../src/data/outboxSync')
 
 const op: SaveEntryOp = {
   kind: 'saveEntry',
@@ -20,6 +20,7 @@ const op: SaveEntryOp = {
 beforeEach(() => {
   api.saveEntryRows.mockReset()
   api.entryMatches.mockReset()
+  api.saveGradeRow.mockReset()
 })
 
 it('speichert ohne Fach, wenn das Fach inzwischen gelöscht wurde', async () => {
@@ -45,4 +46,25 @@ it('meldet keinen Konflikt, wenn ein früherer Versuch schon ankam (Antwort verl
   api.saveEntryRows.mockResolvedValueOnce('stale')
   api.entryMatches.mockResolvedValueOnce(false)
   expect(await sendOutboxOp(edit)).toBe(false) // wirklich anderswo geändert
+})
+
+const gradeOp: OutboxOp = {
+  kind: 'saveGrade', key: 'g', at: 0, id: 'g1', create: true,
+  grade: { subject_id: 's1', title: 'Mathe-Test', date: '2026-12-20', grade: 5, weight: 1, entry_id: 'e1' },
+}
+
+it.each([
+  ['gelöscht', { code: '23503', message: 'insert or update on table "grades" violates foreign key constraint "grades_entry_fk"' }],
+  ['schon benotet', { code: '23505', message: 'grades_entry_unique: Dieser Test hat schon eine Note' }],
+])('speichert eine Note ohne Test, wenn dieser inzwischen %s ist (KA-B4)', async (_, error) => {
+  api.saveGradeRow.mockRejectedValueOnce(error).mockResolvedValueOnce('saved')
+  expect(await sendOutboxOp(gradeOp)).toBe('unlinked')
+  expect(api.saveGradeRow).toHaveBeenLastCalledWith('g1', true, { ...gradeOp.grade, entry_id: null })
+  expect(outboxNotice(0, [], 1)).toMatch(/ohne Test gespeichert/)
+})
+
+it('ein fehlendes Fach verwirft die Test-Verknüpfung nicht', async () => {
+  api.saveGradeRow.mockRejectedValueOnce({ code: '23503', message: 'violates foreign key constraint "grades_subject_fk"' })
+  await expect(sendOutboxOp(gradeOp)).rejects.toMatchObject({ code: '23503' })
+  expect(api.saveGradeRow).toHaveBeenCalledTimes(1)
 })

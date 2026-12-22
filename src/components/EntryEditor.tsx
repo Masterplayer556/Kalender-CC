@@ -84,6 +84,9 @@ export function EntryEditor({
   // Stand beim Öffnen: Nur was davon im Formular entfernt wird, löscht das Speichern. Was ein anderes Gerät
   // inzwischen hinzugefügt hat (kommt beim Neuladen im Hintergrund dazu), bleibt stehen.
   const [openedBlockIds] = useState(() => blocks.flatMap((b) => (b.id ? [b.id] : [])))
+  // Haken der Lernzeiten beim Öffnen: Nur ein im Formular geänderter wird gespeichert, sonst bleibt der Stand des
+  // Servers (vielleicht hat ihn inzwischen ein anderes Gerät gesetzt).
+  const openedDone = useRef(new Map(blocks.map((b) => [b.id, b.done])))
   const [savedAttachments] = useState<Attachment[]>(() => (existing ? (attachmentsByEntry.get(existing.id) ?? []) : []))
   // ids, die ein (fehlgeschlagener) Speicherversuch schon angelegt haben kann
   const attempted = useRef(new Set<string>())
@@ -147,6 +150,9 @@ export function EntryEditor({
       (a, i, list) => list.findIndex((x) => x.id === a.id) === i && !has(keptAttachments, a.id) && !has(pendingAttachments, a.id),
     )
     for (const x of [...savedBlocks, ...pendingAttachments]) attempted.current.add(x.id!)
+    const sentBlocks = savedBlocks.map((b) => ({ ...b, doneChanged: openedDone.current.get(b.id) !== b.done }))
+    // Scheitert der Versuch erst nach dem Speichern der Lernzeiten (Anhang), gilt der Stand beim Öffnen nicht mehr
+    for (const b of sentBlocks) if (b.doneChanged) openedDone.current.delete(b.id)
     try {
       await saveEntry(
         { id: targetId, create: !editingId },
@@ -162,7 +168,7 @@ export function EntryEditor({
           done,
           multi_grade: category === 'test' && multiGrade,
         },
-        savedBlocks,
+        sentBlocks,
         removedBlockIds,
         { added: pendingAttachments, removed: removedAttachments },
       )
@@ -406,7 +412,9 @@ export function EntryEditor({
                 type="checkbox"
                 className="switch"
                 checked={multiGrade}
-                disabled={readOnly}
+                // Mit mehreren Noten nicht mehr ausschaltbar (einschalten geht)
+                disabled={readOnly || (multiGrade && linkedGrades.length > 1)}
+                title={multiGrade && linkedGrades.length > 1 ? 'Dieser Test hat schon mehrere Noten' : undefined}
                 onChange={(e) => setMultiGrade(e.target.checked)}
               />
             </label>

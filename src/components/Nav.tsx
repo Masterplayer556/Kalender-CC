@@ -27,7 +27,6 @@ interface NavProps {
   onSection: (s: Section) => void
   onAdd: () => void
   addLabel: string
-  canAdd: boolean
 }
 
 function Item({ item, active, onClick, rail }: { item: (typeof ITEMS)[number]; active: boolean; onClick: () => void; rail?: boolean }) {
@@ -43,7 +42,7 @@ function Item({ item, active, onClick, rail }: { item: (typeof ITEMS)[number]; a
   )
 }
 
-export function SideRail({ section, onSection, onAdd, addLabel, canAdd }: NavProps) {
+export function SideRail({ section, onSection, onAdd, addLabel }: NavProps) {
   const { sky } = useTheme()
   const time = useClock(hhmm)
   return (
@@ -51,8 +50,7 @@ export function SideRail({ section, onSection, onAdd, addLabel, canAdd }: NavPro
       <button
         className="nav-plus mb-3 grid h-14 w-14 place-items-center"
         aria-label={addLabel}
-        title={canAdd ? addLabel : 'Offline – Noten nur mit Internet'}
-        disabled={!canAdd}
+        title={addLabel}
         onClick={onAdd}
       >
         <Icon name="plus" className="h-7 w-7" strokeWidth={2.6} />
@@ -69,12 +67,11 @@ export function SideRail({ section, onSection, onAdd, addLabel, canAdd }: NavPro
   )
 }
 
-export function TabBar({ section, onSection, onAdd, addLabel, canAdd }: NavProps) {
+export function TabBar({ section, onSection, onAdd, addLabel }: NavProps) {
   const plus = (
     <button
       className="nav-plus box-content grid h-15 w-15 -translate-y-4 place-items-center border-4 border-(--bg)"
       aria-label={addLabel}
-      disabled={!canAdd}
       onClick={onAdd}
     >
       <Icon name="plus" className="h-7 w-7" strokeWidth={2.6} />

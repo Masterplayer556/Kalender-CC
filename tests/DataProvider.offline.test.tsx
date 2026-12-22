@@ -4,10 +4,10 @@ import './dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { useLayoutEffect } from 'react'
 import { act, render, waitFor } from '@testing-library/react'
-import type { Entry, EntryInput, Grade, GradeInput, StudyBlock } from '../src/types'
+import type { BmRating, Entry, EntryInput, Grade, GradeInput, StudyBlock } from '../src/types'
 
 // --- Supabase-Zugriffe nachbilden ---------------------------------------------------------------
-const server: { entries: Entry[]; blocks: StudyBlock[]; grades: Grade[] } = { entries: [], blocks: [], grades: [] }
+const server: { entries: Entry[]; blocks: StudyBlock[]; grades: Grade[]; bm: BmRating[] } = { entries: [], blocks: [], grades: [], bm: [] }
 const api = vi.hoisted(() => ({
   fetchPart: vi.fn(),
   fetchPrefs: vi.fn(),
@@ -17,6 +17,8 @@ const api = vi.hoisted(() => ({
   saveEntryRows: vi.fn(),
   saveEntry: vi.fn(),
   saveGradeRow: vi.fn(),
+  rowUpdatedAt: vi.fn(),
+  saveBmRating: vi.fn(),
 }))
 vi.mock('../src/data/api', async (importOriginal) => ({ ...(await importOriginal<object>()), ...api }))
 vi.mock('../src/data/useRealtime', () => ({ useRealtime: () => {} })) // ohne Realtime-Verbindung
@@ -90,9 +92,10 @@ beforeEach(() => {
   saveSnapshot('u', { subjects: [], entries: server.entries, blocks: server.blocks, savedAt: '2026-11-25T10:00:00Z' })
   api.fetchPart.mockImplementation(async () => {
     if (!online) throw new TypeError('Failed to fetch')
-    return { subjects: [], entries: server.entries, blocks: server.blocks, grades: server.grades, gradesMissing: false, attachments: [], periods: [], periodsMissing: false, bm: [], bmMissing: false }
+    return { subjects: [], entries: server.entries, blocks: server.blocks, grades: server.grades, gradesMissing: false, attachments: [], periods: [], periodsMissing: false, bm: server.bm, bmMissing: false }
   })
   server.grades = []
+  server.bm = []
   api.saveGradeRow.mockImplementation(async (id: string, create: boolean, g: GradeInput) => {
     if (!create && !server.grades.some((x) => x.id === id)) return 'gone'
     server.grades = [...server.grades.filter((x) => x.id !== id), { id, user_id: 'u', created_at: '', ...g }]
@@ -207,6 +210,27 @@ describe('Offline abhaken', () => {
     expect(data.entries.find((e) => e.id === 'e1')!.done).toBe(true)
   })
 
+  it('zweite eigene Änderung gilt nicht als Konflikt mit der ersten (KA-B7)', async () => {
+    online = false
+    await mount()
+    await act(() => data.setEntryDone('e1', true))
+    // Während der Haken gesendet wird, nimmt man ihn zurück; der Server setzt dabei updated_at neu
+    const NACH_ERSTER = '2099-01-01T00:00:00.123456+00:00'
+    api.rowUpdatedAt.mockResolvedValue(NACH_ERSTER)
+    let release!: () => void
+    api.setDoneIfUnchanged.mockImplementationOnce(() => new Promise<boolean>((resolve) => (release = () => resolve(true))))
+    await goOnline()
+    await waitFor(() => expect(api.setDoneIfUnchanged).toHaveBeenCalledTimes(1))
+    online = false
+    await act(() => data.setEntryDone('e1', false))
+    online = true
+    await act(async () => release())
+    await waitFor(() => expect(data.pendingChanges).toBe(0))
+    expect(api.rowUpdatedAt).toHaveBeenCalledWith('entries', 'e1')
+    expect(api.setDoneIfUnchanged.mock.calls[1]).toEqual(['entries', 'e1', false, NACH_ERSTER])
+    expect(data.syncNotice).toBeNull()
+  })
+
   it('Lernzeit: gleiche Warteschlange, Tabelle study_blocks', async () => {
     online = false
     await mount()
@@ -230,6 +254,18 @@ describe('Offline abhaken', () => {
     await act(async () => {})
     expect(data.entries.find((e) => e.id === 'e1')!.done).toBe(true)
     expect(data.pendingChanges).toBe(1)
+  })
+
+  it('hat ein anderer Tab die Warteschlange gesendet, wartet auch hier nichts mehr (KA-B11)', async () => {
+    online = false
+    await mount()
+    await act(() => data.setEntryDone('e1', true))
+    expect(data.pendingChanges).toBe(1)
+    const key = Object.keys(localStorage).find((k) => k.includes('outbox:u'))!
+    localStorage.setItem(key, '[]')
+    await goOnline()
+    await waitFor(() => expect(data.pendingChanges).toBe(0))
+    expect(api.setDoneIfUnchanged).not.toHaveBeenCalled()
   })
 
   it('auf dem Server inzwischen gelöscht → Server gewinnt, Hinweis', async () => {
@@ -342,5 +378,39 @@ describe('Noten offline (I13)', () => {
     await waitFor(() => expect(data.pendingChanges).toBe(0))
     expect(data.grades).toEqual([])
     expect(data.syncNotice).toMatch(/nicht übernommen/)
+  })
+})
+
+describe('BM-Kreuze', () => {
+  const row = (pers: number): BmRating => ({ id: 'bm1', user_id: 'u', semester: '2026-1', subject: 'math', fach: 1, pers, updated_at: '' })
+  const shown = () => data.bm.map((r) => [r.fach, r.pers])
+
+  it('springt nicht zurück, wenn während des Speicherns geladen wird (KA-B9)', async () => {
+    server.bm = [row(0)]
+    await mount()
+    let release!: () => void
+    api.saveBmRating.mockImplementationOnce(() => new Promise<void>((resolve) => (release = resolve)))
+    let saving!: Promise<void>
+    act(() => {
+      saving = data.saveBm('2026-1', row(0).subject, 1, 1)
+    })
+    await act(() => data.reload()) // z. B. Realtime-Echo eines früheren Kreuzes
+    expect(shown()).toEqual([[1, 1]])
+    server.bm = [row(1)]
+    release()
+    await act(() => saving)
+    // Danach gilt wieder der Server (z. B. auf einem anderen Gerät geändert)
+    await new Promise((r) => setTimeout(r, 5))
+    server.bm = [row(0)]
+    await act(() => data.reload())
+    expect(shown()).toEqual([[1, 0]])
+  })
+
+  it('scheitert das Speichern, erscheint wieder der Server-Stand', async () => {
+    server.bm = [row(0)]
+    await mount()
+    api.saveBmRating.mockRejectedValueOnce({ message: 'permission denied', code: '42501' })
+    await expect(act(() => data.saveBm('2026-1', row(0).subject, 1, 1))).rejects.toThrow(/permission denied/)
+    expect(shown()).toEqual([[1, 0]])
   })
 })

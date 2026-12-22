@@ -4,6 +4,7 @@ import { Icon, InlineIcon } from './Icon'
 import { useState, type FormEvent } from 'react'
 import { useData } from '../data/DataProvider'
 import { addDays, daysBetween, formatDate, formatWeekday, todayKey, type DateKey } from '../lib/dates'
+import { asCountdownPref, movedCountdown } from '../lib/holidayCountdown'
 import { PERIOD_KINDS, PERIOD_KIND_KEYS, periodLength } from '../lib/periods'
 import type { PeriodKind } from '../types'
 import { Modal } from './Modal'
@@ -23,7 +24,7 @@ const LENGTH_PRESETS = [
 ]
 
 export function PeriodEditor({ request, onClose }: { request: PeriodRequest; onClose: () => void }) {
-  const { periods, online, savePeriod, deletePeriod, restorePeriod } = useData()
+  const { periods, online, savePeriod, deletePeriod, restorePeriod, prefs, setPref } = useData()
   const showToast = useToast()
   const existing = request.periodId ? periods.find((p) => p.id === request.periodId) : undefined
 
@@ -62,6 +63,9 @@ export function PeriodEditor({ request, onClose }: { request: PeriodRequest; onC
         start_date: start,
         end_date: end,
       })
+      // Eingestellten Countdown-Moment der Ferien-Kachel mitverschieben
+      const countdown = existing && movedCountdown(asCountdownPref(prefs.holidayCountdown), existing, start)
+      if (countdown) setPref('holidayCountdown', countdown)
       onClose()
     } catch (err) {
       setError((err as Error).message)

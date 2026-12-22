@@ -2,6 +2,7 @@
 
 import { supabase } from '../../lib/supabase'
 import { localToIso, timeToMinutes } from '../../lib/dates'
+import type { BlockRow } from '../../lib/outbox'
 import { addAttachment, deleteAttachments } from './attachments'
 import type { Attachment, Entry, EntryInput, PendingAttachment, StudyBlock, StudyBlockInput } from '../../types'
 
@@ -11,7 +12,7 @@ export type SaveResult = 'saved' | 'gone' | 'stale'
 const GONE_MESSAGE = 'Diesen Eintrag gibt es nicht mehr – er wurde wohl auf einem anderen Gerät gelöscht.'
 
 /** Lernzeiten aus dem Formular als Zeilen (neue bekommen hier ihre id) */
-export function blockRows(blocks: StudyBlockInput[]): { id: string; starts_at: string; ends_at: string; done: boolean }[] {
+export function blockRows(blocks: StudyBlockInput[]): BlockRow[] {
   return blocks.map((b) => {
     const starts_at = localToIso(b.date, b.start)
     let ends_at = localToIso(b.date, b.end)
@@ -20,7 +21,7 @@ export function blockRows(blocks: StudyBlockInput[]): { id: string; starts_at: s
     if (Date.parse(ends_at) <= Date.parse(starts_at)) {
       ends_at = new Date(Date.parse(starts_at) + (timeToMinutes(b.end) - timeToMinutes(b.start)) * 60_000).toISOString()
     }
-    return { id: b.id ?? crypto.randomUUID(), starts_at, ends_at, done: b.done }
+    return { id: b.id ?? crypto.randomUUID(), starts_at, ends_at, done: b.done, ...(b.doneChanged ? { done_changed: true } : {}) }
   })
 }
 
@@ -62,7 +63,7 @@ export async function saveEntry(
 export async function saveEntryRows(
   target: { id: string; create: boolean },
   input: EntryInput,
-  rows: { id: string; starts_at: string; ends_at: string; done: boolean }[],
+  rows: BlockRow[],
   removedBlockIds: string[],
   changedAt?: string,
 ): Promise<SaveResult> {
@@ -84,7 +85,7 @@ export async function saveEntryRows(
 async function saveEntryInSteps(
   target: { id: string; create: boolean },
   input: EntryInput,
-  rows: { id: string; starts_at: string; ends_at: string; done: boolean }[],
+  rows: BlockRow[],
   removed: string[],
 ): Promise<SaveResult> {
   // 1. Eintrag speichern (neu: upsert mit der vorab vergebenen id)
@@ -113,7 +114,7 @@ async function saveEntryInSteps(
 
   // 3. Bestehende aktualisieren, neue anlegen
   if (rows.length) {
-    const { error: upError } = await supabase.from('study_blocks').upsert(rows.map((r) => ({ ...r, entry_id: target.id })))
+    const { error: upError } = await supabase.from('study_blocks').upsert(rows.map(({ id, starts_at, ends_at, done }) => ({ id, starts_at, ends_at, done, entry_id: target.id })))
     if (upError) throw upError
   }
   return 'saved'
@@ -137,6 +138,8 @@ export async function restoreEntry(
   attachments: Attachment[] = [],
   linkedGradeIds: string[] = [],
 ): Promise<void> {
+  // Mehrere Noten, aber «für mehrere Noten» ist aus: einschalten, sonst liessen sie sich nicht mehr verknüpfen
+  if (linkedGradeIds.length > 1) entry = { ...entry, multi_grade: true }
   const { error } = await supabase.rpc('restore_entry', {
     p_entry: {
       id: entry.id,
@@ -245,11 +248,18 @@ export async function setDoneIfUnchanged(table: 'entries' | 'study_blocks', id: 
   return (row as { done: boolean } | null)?.done === done
 }
 
+/** Aktueller Stand (updated_at) einer Zeile auf dem Server; undefined, wenn es sie (oder die Spalte, 013) nicht gibt */
+export async function rowUpdatedAt(table: 'entries' | 'study_blocks', id: string): Promise<string | undefined> {
+  const { data, error } = await supabase.from(table).select('updated_at').eq('id', id).maybeSingle()
+  if (error && error.code !== '42703') throw error
+  return (data as { updated_at: string } | null)?.updated_at
+}
+
 /**
- * Hat der Eintrag auf dem Server schon genau diesen Stand? (Eine Offline-Speicherung kam an, nur die Antwort
+ * Haben der Eintrag und seine Lernzeiten auf dem Server schon genau diesen Stand? (Eine Offline-Speicherung kam an, nur die Antwort
  * ging verloren – beim nächsten Versuch hiesse es sonst «auf einem anderen Gerät geändert».)
  */
-export async function entryMatches(id: string, input: EntryInput): Promise<boolean> {
+export async function entryMatches(id: string, input: EntryInput, blocks: BlockRow[], removedBlockIds: string[]): Promise<boolean> {
   const { data, error } = await supabase
     .from('entries')
     .select('title, category, subject_id, date, end_date, start_time, end_time, notes, done, multi_grade')
@@ -259,7 +269,20 @@ export async function entryMatches(id: string, input: EntryInput): Promise<boole
   if (!data) return false
   const row = data as Record<keyof EntryInput, unknown>
   const time = (t: unknown) => (typeof t === 'string' ? t.slice(0, 5) : t) // Server: "08:00:00"
-  return (Object.keys(row) as (keyof EntryInput)[]).every((k) =>
+  const same = (Object.keys(row) as (keyof EntryInput)[]).every((k) =>
     k === 'start_time' || k === 'end_time' ? time(row[k]) === time(input[k] ?? null) : (row[k] ?? null) === (input[k] ?? null),
+  )
+  if (!same || blocks.length + removedBlockIds.length === 0) return same
+  // Auch die Lernzeiten müssen angekommen sein: Sonst ginge eine offline hinzugefügte oder verschobene still verloren
+  const { data: rows, error: blockError } = await supabase.from('study_blocks').select('id, starts_at, ends_at, done').eq('entry_id', id)
+  if (blockError) throw blockError
+  const saved = new Map((rows as BlockRow[]).map((b) => [b.id, b]))
+  const at = (iso: string) => Date.parse(iso) // Server und Gerät schreiben denselben Zeitpunkt verschieden
+  return (
+    !removedBlockIds.some((bid) => saved.has(bid)) &&
+    blocks.every((b) => {
+      const s = saved.get(b.id)
+      return !!s && at(s.starts_at) === at(b.starts_at) && at(s.ends_at) === at(b.ends_at) && (!b.done_changed || s.done === b.done)
+    })
   )
 }

@@ -72,6 +72,14 @@ describe('Eintrag speichern (save_entry)', () => {
     expect(blocks[1].id).toMatch(/^[0-9a-f-]{36}$/) // neue Lernzeit bekommt eine id
   })
 
+  it('nur ein im Formular geänderter Lernzeit-Haken ist markiert (KA-B1)', async () => {
+    const b = { date: '2026-11-30', start: '17:00', end: '18:00', done: true }
+    await saveEntry({ id: 'e1', create: false }, input, [{ ...b, id: 'b1', doneChanged: true }, { ...b, id: 'b2', doneChanged: false }], [])
+    const blocks = (calls[0].args[1] as { p_blocks: object[] }).p_blocks
+    expect(blocks[0]).toMatchObject({ id: 'b1', done: true, done_changed: true })
+    expect(blocks[1]).not.toHaveProperty('done_changed')
+  })
+
   it('Eintrag gelöscht → verständliche Meldung', async () => {
     rpcResult = { data: 'gone', error: null }
     await expect(saveEntry({ id: 'e1', create: false }, input, [], [])).rejects.toThrow(/gibt es nicht mehr/)
@@ -85,9 +93,11 @@ describe('Eintrag speichern (save_entry)', () => {
 
   it('ohne Migration 012: Speichern in Schritten wie früher', async () => {
     rpcResult = { data: null, error: { code: 'PGRST202', message: 'Could not find the function' } }
-    const result = await saveEntryRows({ id: 'e1', create: false }, input, [{ id: 'b1', starts_at: 'a', ends_at: 'b', done: false }], ['b2'])
+    const result = await saveEntryRows({ id: 'e1', create: false }, input, [{ id: 'b1', starts_at: 'a', ends_at: 'b', done: false, done_changed: true }], ['b2'])
     expect(result).toBe('saved')
     expect(calls.map((c) => c.kind)).toEqual(['rpc', 'entries.update', 'entries.eq', 'entries.select', 'study_blocks.delete', 'study_blocks.in', 'study_blocks.upsert'])
+    // Die Markierung ist keine Spalte der Tabelle
+    expect(calls.at(-1)!.args).toEqual([[{ id: 'b1', starts_at: 'a', ends_at: 'b', done: false, entry_id: 'e1' }]])
   })
 
   it('andere Fehler werden weitergegeben', async () => {
