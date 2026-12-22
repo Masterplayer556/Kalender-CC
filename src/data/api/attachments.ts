@@ -52,10 +52,9 @@ export async function addAttachment(entryId: string, a: PendingAttachment): Prom
     },
     once,
   )
-  if (error) {
-    await supabase.storage.from(BUCKET).remove([path]) // hochgeladene Datei nicht verwaist liegen lassen
-    throw error
-  }
+  // Die Datei hier nicht löschen: Vielleicht ging nur die Antwort verloren und die Zeile gibt es. Ohne Zeile räumt die
+  // Aufräum-Liste die Datei später weg (DataProvider, lib/purge.ts).
+  if (error) throw error
 }
 
 /** Löscht Anhang-Zeilen und die zugehörigen Dateien. */
