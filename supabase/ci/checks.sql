@@ -133,6 +133,28 @@ begin
   if (select count(*) from public.entries) <> 1 or (select count(*) from public.study_blocks where done) <> 1 then
     raise exception 'restore_entry stellt Eintrag und Lernzeit nicht wieder her';
   end if;
+  -- Test mit zwei Noten, «für mehrere Noten» später ausgeschaltet (019): Noten bleiben bearbeitbar, eine weitere
+  -- lässt sich nicht verknüpfen, und Löschen + «Rückgängig» bringt den Test samt Verknüpfungen zurück
+  insert into public.subjects (id, name) values ('30000000-0000-0000-0000-000000000001', 'Mathe');
+  update public.entries set multi_grade = true where id = '10000000-0000-0000-0000-000000000001';
+  insert into public.grades (id, subject_id, title, date, grade, weight, entry_id) values
+    ('40000000-0000-0000-0000-000000000001', '30000000-0000-0000-0000-000000000001', 'A', '2026-12-01', 5, 1, '10000000-0000-0000-0000-000000000001'),
+    ('40000000-0000-0000-0000-000000000002', '30000000-0000-0000-0000-000000000001', 'B', '2026-12-01', 4, 1, '10000000-0000-0000-0000-000000000001'),
+    ('40000000-0000-0000-0000-000000000003', '30000000-0000-0000-0000-000000000001', 'C', '2026-12-01', 3, 1, null);
+  update public.entries set multi_grade = false where id = '10000000-0000-0000-0000-000000000001';
+  update public.grades set grade = 5.5, entry_id = '10000000-0000-0000-0000-000000000001' where id = '40000000-0000-0000-0000-000000000001';
+  begin
+    update public.grades set entry_id = '10000000-0000-0000-0000-000000000001' where id = '40000000-0000-0000-0000-000000000003';
+    raise exception 'Zweite Note zu einem Test ohne «für mehrere Noten» möglich';
+  exception when unique_violation then null;
+  end;
+  delete from public.entries where id = '10000000-0000-0000-0000-000000000001';
+  perform public.restore_entry(
+    '{"id":"10000000-0000-0000-0000-000000000001","title":"Neu","category":"test","date":"2026-12-01","done":false,"multi_grade":false}',
+    '[]', '[]', array['40000000-0000-0000-0000-000000000001', '40000000-0000-0000-0000-000000000002']::uuid[]);
+  if (select count(*) from public.grades where entry_id = '10000000-0000-0000-0000-000000000001') <> 2 then
+    raise exception 'restore_entry verknüpft mehrere Noten nicht wieder';
+  end if;
 end $$;
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-00000000000b', true);
 do $$

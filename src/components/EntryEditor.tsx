@@ -412,7 +412,9 @@ export function EntryEditor({
                 type="checkbox"
                 className="switch"
                 checked={multiGrade}
-                disabled={readOnly}
+                // Mit mehreren Noten nicht mehr ausschaltbar (einschalten geht)
+                disabled={readOnly || (multiGrade && linkedGrades.length > 1)}
+                title={multiGrade && linkedGrades.length > 1 ? 'Dieser Test hat schon mehrere Noten' : undefined}
                 onChange={(e) => setMultiGrade(e.target.checked)}
               />
             </label>

@@ -138,6 +138,8 @@ export async function restoreEntry(
   attachments: Attachment[] = [],
   linkedGradeIds: string[] = [],
 ): Promise<void> {
+  // Mehrere Noten, aber «für mehrere Noten» ist aus: einschalten, sonst liessen sie sich nicht mehr verknüpfen
+  if (linkedGradeIds.length > 1) entry = { ...entry, multi_grade: true }
   const { error } = await supabase.rpc('restore_entry', {
     p_entry: {
       id: entry.id,

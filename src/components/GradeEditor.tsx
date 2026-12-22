@@ -40,11 +40,12 @@ export function GradeEditor({ request, onClose }: { request: GradeRequest; onClo
   // Tests dieses Fachs, die man verknüpfen kann: ab dem Testtag (Datum heute oder früher) und noch ohne (andere) Note –
   // oder für mehrere Noten erlaubt. Neueste zuerst.
   // Ein verknüpfter Test ohne Fach bleibt wählbar, auch wenn jetzt ein Fach gewählt ist.
-  // Der bisher verknüpfte Test bleibt wählbar, auch wenn sein Datum inzwischen verschoben wurde.
+  // Der bisher verknüpfte Test bleibt wählbar, auch wenn sein Datum inzwischen verschoben wurde oder er noch andere
+  // Noten hat.
   const linkableTests = entries
     .filter((e) => e.category === 'test' && (e.subject_id === subjectId || (e.id === entryId && !e.subject_id)))
     .filter((e) => canGradeTest(e.date, today) || e.id === existing?.entry_id)
-    .filter((e) => e.multi_grade || !(gradesByEntry.get(e.id) ?? []).some((g) => g.id !== existing?.id))
+    .filter((e) => e.multi_grade || e.id === existing?.entry_id || !(gradesByEntry.get(e.id) ?? []).some((g) => g.id !== existing?.id))
     .sort((a, b) => b.date.localeCompare(a.date))
 
   /** Test gewählt → Titel und Datum vom Test übernehmen (lassen sich danach noch ändern). */

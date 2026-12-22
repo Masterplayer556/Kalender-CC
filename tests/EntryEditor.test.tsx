@@ -128,6 +128,18 @@ describe('Eintrag-Formular', () => {
     expect(sent(1)).toEqual([['b1', false, true], ['b2', false, false]])
   })
 
+  it('«für mehrere Noten» lässt sich mit mehreren Noten nicht ausschalten, aber einschalten (KA-B5)', () => {
+    const noten = ['g1', 'g2'].map((id) => ({ id, title: id, grade: 5, weight: 1, entry_id: 'e1' }))
+    const schalter = () => screen.getByRole('checkbox', { name: /für mehrere Noten/ }) as HTMLInputElement
+    fake.value = { ...fake.value, gradesByEntry: new Map([['e1', noten]]), entryById: new Map([['e1', { ...entry, multi_grade: true }]]) }
+    const { unmount } = renderEditor()
+    expect([schalter().checked, schalter().disabled]).toEqual([true, true])
+    unmount()
+    fake.value = { ...fake.value, entryById: new Map([['e1', { ...entry, multi_grade: false }]]) }
+    renderEditor()
+    expect([schalter().checked, schalter().disabled]).toEqual([false, false])
+  })
+
   it('leerer Titel → Hinweis statt Speichern', async () => {
     renderEditor()
     await userEvent.clear(screen.getByLabelText('Titel'))
