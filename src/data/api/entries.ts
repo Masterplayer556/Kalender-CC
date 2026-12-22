@@ -248,6 +248,13 @@ export async function setDoneIfUnchanged(table: 'entries' | 'study_blocks', id: 
   return (row as { done: boolean } | null)?.done === done
 }
 
+/** Aktueller Stand (updated_at) einer Zeile auf dem Server; undefined, wenn es sie (oder die Spalte, 013) nicht gibt */
+export async function rowUpdatedAt(table: 'entries' | 'study_blocks', id: string): Promise<string | undefined> {
+  const { data, error } = await supabase.from(table).select('updated_at').eq('id', id).maybeSingle()
+  if (error && error.code !== '42703') throw error
+  return (data as { updated_at: string } | null)?.updated_at
+}
+
 /**
  * Haben der Eintrag und seine Lernzeiten auf dem Server schon genau diesen Stand? (Eine Offline-Speicherung kam an, nur die Antwort
  * ging verloren – beim nächsten Versuch hiesse es sonst «auf einem anderen Gerät geändert».)

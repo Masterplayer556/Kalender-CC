@@ -17,6 +17,7 @@ const api = vi.hoisted(() => ({
   saveEntryRows: vi.fn(),
   saveEntry: vi.fn(),
   saveGradeRow: vi.fn(),
+  rowUpdatedAt: vi.fn(),
 }))
 vi.mock('../src/data/api', async (importOriginal) => ({ ...(await importOriginal<object>()), ...api }))
 vi.mock('../src/data/useRealtime', () => ({ useRealtime: () => {} })) // ohne Realtime-Verbindung
@@ -205,6 +206,27 @@ describe('Offline abhaken', () => {
     release()
     await act(() => saving)
     expect(data.entries.find((e) => e.id === 'e1')!.done).toBe(true)
+  })
+
+  it('zweite eigene Änderung gilt nicht als Konflikt mit der ersten (KA-B7)', async () => {
+    online = false
+    await mount()
+    await act(() => data.setEntryDone('e1', true))
+    // Während der Haken gesendet wird, nimmt man ihn zurück; der Server setzt dabei updated_at neu
+    const NACH_ERSTER = '2099-01-01T00:00:00.123456+00:00'
+    api.rowUpdatedAt.mockResolvedValue(NACH_ERSTER)
+    let release!: () => void
+    api.setDoneIfUnchanged.mockImplementationOnce(() => new Promise<boolean>((resolve) => (release = () => resolve(true))))
+    await goOnline()
+    await waitFor(() => expect(api.setDoneIfUnchanged).toHaveBeenCalledTimes(1))
+    online = false
+    await act(() => data.setEntryDone('e1', false))
+    online = true
+    await act(async () => release())
+    await waitFor(() => expect(data.pendingChanges).toBe(0))
+    expect(api.rowUpdatedAt).toHaveBeenCalledWith('entries', 'e1')
+    expect(api.setDoneIfUnchanged.mock.calls[1]).toEqual(['entries', 'e1', false, NACH_ERSTER])
+    expect(data.syncNotice).toBeNull()
   })
 
   it('Lernzeit: gleiche Warteschlange, Tabelle study_blocks', async () => {

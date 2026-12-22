@@ -141,6 +141,20 @@ export function dequeue(queue: OutboxOp[], key: string): OutboxOp[] {
   return queue.filter((o) => o.key !== key)
 }
 
+/** Betreffen beide Änderungen dieselbe Zeile (mit updated_at) auf dem Server? */
+export function sameRow(a: OutboxOp, b: OutboxOp): boolean {
+  const table = (o: OutboxOp) => (o.kind === 'saveGrade' ? 'grades' : o.kind === 'blockDone' ? 'study_blocks' : 'entries')
+  return a.id === b.id && table(a) === table(b)
+}
+
+/**
+ * `sent` wurde übernommen und hat updated_at der Zeile auf `base` gesetzt: Für die übrigen eigenen Änderungen dieser
+ * Zeile ist das der bekannte Stand – sonst gälte die eigene erste Änderung als Konflikt mit der zweiten.
+ */
+export function rebase(queue: OutboxOp[], sent: OutboxOp, base: string): OutboxOp[] {
+  return queue.map((o) => (o.key !== sent.key && sameRow(o, sent) ? { ...o, base } : o))
+}
+
 /**
  * Ab welchem Server-Stand gilt eine Offline-Änderung als überholt? Ist die Zeile auf dem Server neuer als
  * dieser Zeitpunkt, gewinnt der Server. = der spätere von `base` und `at`:

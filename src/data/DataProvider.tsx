@@ -20,7 +20,7 @@ import { outboxNotice, sendOutboxOp } from './outboxSync'
 import { useOnline } from './useOnline'
 import { useRealtime, type RealtimeTable } from './useRealtime'
 import { clearSnapshot, loadPref, loadSnapshot, savePref, saveSnapshot } from '../lib/cache'
-import { applyGradeOutbox, applyOutbox, asOutbox, dequeue, enqueue as enqueueOp, isRetryable, type OutboxOp } from '../lib/outbox'
+import { applyGradeOutbox, applyOutbox, asOutbox, dequeue, enqueue as enqueueOp, isRetryable, rebase, sameRow, type OutboxOp } from '../lib/outbox'
 import { asQueue, dueItems, enqueue, type PurgeItem } from '../lib/purge'
 import { shouldReloadOnReturn } from '../lib/refresh'
 import { friendlyError } from '../lib/supabase'
@@ -330,6 +330,11 @@ export function DataProvider({ userId, children }: { userId: string; children: R
           const applied = await sendOutboxOp(op)
           if (!applied) skipped++ // gelöscht oder auf dem Server neuer: Der Server gewinnt
           if (applied === 'unlinked') unlinked++
+          // Warten weitere eigene Änderungen derselben Zeile, kennen sie den Stand noch nicht, den diese eben gesetzt hat
+          if (applied && op.kind !== 'saveGrade' && readOutbox().some((o) => o.key !== op.key && sameRow(o, op))) {
+            const base = await api.rowUpdatedAt(op.kind === 'blockDone' ? 'study_blocks' : 'entries', op.id)
+            if (base) writeOutbox(rebase(readOutbox(), op, base))
+          }
         } catch (err) {
           if (isRetryable(err)) break // bleibt in der Warteschlange, nächster Versuch später
           failed.push(friendlyError(err))
