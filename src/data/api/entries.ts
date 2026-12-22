@@ -247,10 +247,10 @@ export async function setDoneIfUnchanged(table: 'entries' | 'study_blocks', id: 
 }
 
 /**
- * Hat der Eintrag auf dem Server schon genau diesen Stand? (Eine Offline-Speicherung kam an, nur die Antwort
+ * Haben der Eintrag und seine Lernzeiten auf dem Server schon genau diesen Stand? (Eine Offline-Speicherung kam an, nur die Antwort
  * ging verloren – beim nächsten Versuch hiesse es sonst «auf einem anderen Gerät geändert».)
  */
-export async function entryMatches(id: string, input: EntryInput): Promise<boolean> {
+export async function entryMatches(id: string, input: EntryInput, blocks: BlockRow[], removedBlockIds: string[]): Promise<boolean> {
   const { data, error } = await supabase
     .from('entries')
     .select('title, category, subject_id, date, end_date, start_time, end_time, notes, done, multi_grade')
@@ -260,7 +260,20 @@ export async function entryMatches(id: string, input: EntryInput): Promise<boole
   if (!data) return false
   const row = data as Record<keyof EntryInput, unknown>
   const time = (t: unknown) => (typeof t === 'string' ? t.slice(0, 5) : t) // Server: "08:00:00"
-  return (Object.keys(row) as (keyof EntryInput)[]).every((k) =>
+  const same = (Object.keys(row) as (keyof EntryInput)[]).every((k) =>
     k === 'start_time' || k === 'end_time' ? time(row[k]) === time(input[k] ?? null) : (row[k] ?? null) === (input[k] ?? null),
+  )
+  if (!same || blocks.length + removedBlockIds.length === 0) return same
+  // Auch die Lernzeiten müssen angekommen sein: Sonst ginge eine offline hinzugefügte oder verschobene still verloren
+  const { data: rows, error: blockError } = await supabase.from('study_blocks').select('id, starts_at, ends_at, done').eq('entry_id', id)
+  if (blockError) throw blockError
+  const saved = new Map((rows as BlockRow[]).map((b) => [b.id, b]))
+  const at = (iso: string) => Date.parse(iso) // Server und Gerät schreiben denselben Zeitpunkt verschieden
+  return (
+    !removedBlockIds.some((bid) => saved.has(bid)) &&
+    blocks.every((b) => {
+      const s = saved.get(b.id)
+      return !!s && at(s.starts_at) === at(b.starts_at) && at(s.ends_at) === at(b.ends_at) && (!b.done_changed || s.done === b.done)
+    })
   )
 }
