@@ -2,6 +2,7 @@
 
 import { supabase } from '../../lib/supabase'
 import { localToIso, timeToMinutes } from '../../lib/dates'
+import type { BlockRow } from '../../lib/outbox'
 import { addAttachment, deleteAttachments } from './attachments'
 import type { Attachment, Entry, EntryInput, PendingAttachment, StudyBlock, StudyBlockInput } from '../../types'
 
@@ -11,7 +12,7 @@ export type SaveResult = 'saved' | 'gone' | 'stale'
 const GONE_MESSAGE = 'Diesen Eintrag gibt es nicht mehr – er wurde wohl auf einem anderen Gerät gelöscht.'
 
 /** Lernzeiten aus dem Formular als Zeilen (neue bekommen hier ihre id) */
-export function blockRows(blocks: StudyBlockInput[]): { id: string; starts_at: string; ends_at: string; done: boolean }[] {
+export function blockRows(blocks: StudyBlockInput[]): BlockRow[] {
   return blocks.map((b) => {
     const starts_at = localToIso(b.date, b.start)
     let ends_at = localToIso(b.date, b.end)
@@ -20,7 +21,7 @@ export function blockRows(blocks: StudyBlockInput[]): { id: string; starts_at: s
     if (Date.parse(ends_at) <= Date.parse(starts_at)) {
       ends_at = new Date(Date.parse(starts_at) + (timeToMinutes(b.end) - timeToMinutes(b.start)) * 60_000).toISOString()
     }
-    return { id: b.id ?? crypto.randomUUID(), starts_at, ends_at, done: b.done }
+    return { id: b.id ?? crypto.randomUUID(), starts_at, ends_at, done: b.done, ...(b.doneChanged ? { done_changed: true } : {}) }
   })
 }
 
@@ -62,7 +63,7 @@ export async function saveEntry(
 export async function saveEntryRows(
   target: { id: string; create: boolean },
   input: EntryInput,
-  rows: { id: string; starts_at: string; ends_at: string; done: boolean }[],
+  rows: BlockRow[],
   removedBlockIds: string[],
   changedAt?: string,
 ): Promise<SaveResult> {
@@ -84,7 +85,7 @@ export async function saveEntryRows(
 async function saveEntryInSteps(
   target: { id: string; create: boolean },
   input: EntryInput,
-  rows: { id: string; starts_at: string; ends_at: string; done: boolean }[],
+  rows: BlockRow[],
   removed: string[],
 ): Promise<SaveResult> {
   // 1. Eintrag speichern (neu: upsert mit der vorab vergebenen id)
@@ -113,7 +114,7 @@ async function saveEntryInSteps(
 
   // 3. Bestehende aktualisieren, neue anlegen
   if (rows.length) {
-    const { error: upError } = await supabase.from('study_blocks').upsert(rows.map((r) => ({ ...r, entry_id: target.id })))
+    const { error: upError } = await supabase.from('study_blocks').upsert(rows.map(({ id, starts_at, ends_at, done }) => ({ id, starts_at, ends_at, done, entry_id: target.id })))
     if (upError) throw upError
   }
   return 'saved'

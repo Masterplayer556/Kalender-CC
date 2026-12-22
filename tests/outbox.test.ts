@@ -81,6 +81,21 @@ describe('Warteschlange zusammenfassen', () => {
     q = enqueue(q, done('blockDone', 'b1', true))
     expect(q).toHaveLength(1)
     expect((q[0] as SaveEntryOp).blocks[0].done).toBe(true)
+    expect((q[0] as SaveEntryOp).blocks[0].done_changed).toBe(true) // sonst liesse der Server den Haken weg (018)
+  })
+
+  it('wartender Haken geht beim Speichern des Formulars nicht verloren (KA-B1)', () => {
+    const b = { id: 'b1', starts_at: 'x', ends_at: 'y', done: false }
+    // Formular schon offen, dann abgehakt: Das Formular kennt den Haken nicht und hat ihn nicht geändert
+    let q = enqueue([], done('blockDone', 'b1', true))
+    q = enqueue(q, save('e1', { blocks: [b] }))
+    expect((q[0] as SaveEntryOp).blocks).toEqual([{ ...b, done: true, done_changed: true }])
+    // auch beim nächsten Speichern nicht
+    q = enqueue(q, save('e1', { blocks: [b] }))
+    expect((q[0] as SaveEntryOp).blocks).toEqual([{ ...b, done: true, done_changed: true }])
+    // im Formular bewusst geändert: das Formular zählt
+    q = enqueue(q, save('e1', { blocks: [{ ...b, done_changed: true }] }))
+    expect((q[0] as SaveEntryOp).blocks).toEqual([{ ...b, done_changed: true }])
   })
 
   it('Speichern ersetzt frühere Haken und frühere Speicher-Änderungen desselben Eintrags', () => {
@@ -165,6 +180,14 @@ describe('Wartende Änderungen anzeigen', () => {
     expect(e1.start_time).toBe('09:30:00') // wie vom Server
     expect(r.blocks.map((b) => b.id)).toEqual(['b3', 'b2']) // b1 entfernt, nach Zeit sortiert
     expect(r.blocks[0]).toMatchObject({ entry_id: 'e1', user_id: 'u' })
+  })
+  it('im Formular nicht geänderter Haken: der Stand des Servers bleibt sichtbar (KA-B1)', () => {
+    const abgehakt = { entries: data.entries, blocks: [block('b1', 'e1', { done: true })] }
+    const row = { id: 'b1', starts_at: '2026-11-30T16:00:00.000Z', ends_at: '2026-11-30T17:00:00.000Z', done: false }
+    expect(applyOutbox(abgehakt, [save('e1', { blocks: [row] })], 'u').blocks[0].done).toBe(true)
+    const geaendert = applyOutbox(abgehakt, [save('e1', { blocks: [{ ...row, done_changed: true }] })], 'u').blocks[0]
+    expect(geaendert.done).toBe(false)
+    expect(geaendert).not.toHaveProperty('done_changed')
   })
   it('neuer Eintrag erscheint an der richtigen Stelle', () => {
     const r = applyOutbox(data, [save('neu', { create: true, entry: input({ date: '2026-12-03' }), at: Date.UTC(2026, 10, 26) })], 'u')

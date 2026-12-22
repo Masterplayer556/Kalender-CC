@@ -111,6 +111,23 @@ describe('Eintrag-Formular', () => {
     expect(blocks[0].date).toBe('2026-12-10') // 08.12. + 2 Tage
   })
 
+  it('markiert nur einen im Formular geänderten Lernzeit-Haken (KA-B1)', async () => {
+    const zweite = { ...block, id: 'b2', starts_at: '2026-12-09T16:00:00Z', ends_at: '2026-12-09T17:00:00Z' }
+    fake.value = { ...fake.value, blocksByEntry: new Map([[entry.id, [block, zweite]]]) }
+    saveEntry.mockRejectedValueOnce(new Error('Anhang fehlgeschlagen')) // Lernzeiten können schon gespeichert sein
+    renderEditor()
+    const haken = screen.getAllByRole('checkbox', { name: 'erledigt' })
+    const ersteLernzeit = haken.find((c) => !c.classList.contains('switch'))! // Schalter = Eintrag selbst
+    await userEvent.click(ersteLernzeit)
+    await userEvent.click(screen.getByRole('button', { name: 'Speichern' }))
+    const sent = (call: number) => saveEntry.mock.calls[call][2].map((b: { id: string; done: boolean; doneChanged: boolean }) => [b.id, b.done, b.doneChanged])
+    expect(sent(0)).toEqual([['b1', true, true], ['b2', false, false]])
+    // Zurückgenommen nach dem gescheiterten Versuch: muss trotzdem mit
+    await userEvent.click(ersteLernzeit)
+    await userEvent.click(screen.getByRole('button', { name: 'Speichern' }))
+    expect(sent(1)).toEqual([['b1', false, true], ['b2', false, false]])
+  })
+
   it('leerer Titel → Hinweis statt Speichern', async () => {
     renderEditor()
     await userEvent.clear(screen.getByLabelText('Titel'))

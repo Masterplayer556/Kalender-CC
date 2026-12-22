@@ -24,6 +24,7 @@ export interface BlockRow {
   starts_at: string
   ends_at: string
   done: boolean
+  done_changed?: boolean // Haken bewusst geändert – ohne bleibt auf dem Server der dortige (Migration 018)
 }
 
 interface OpBase {
@@ -73,7 +74,8 @@ function touchesBlock(op: SaveEntryOp, blockId: string): boolean {
  * - Abhaken eines Eintrags bzw. einer Lernzeit, die in einer wartenden Speicher-Änderung steckt,
  *   wird in diese eingerechnet (sonst käme sie vor dem Anlegen an).
  * - Speichern ersetzt frühere Speicher-Änderungen und frühere Haken desselben Eintrags (es enthält den
- *   ganzen Stand des Formulars); ein noch nicht angelegter Eintrag bleibt "neu".
+ *   ganzen Stand des Formulars); ein noch nicht angelegter Eintrag bleibt "neu". Wartende Haken von Lernzeiten,
+ *   die das Formular nicht geändert hat, gehen dabei nicht verloren.
  * - Mehrmals Abhaken derselben Sache: nur die letzte zählt.
  * `inflight`: Diese Änderung wird gerade gesendet – sie bleibt unangetastet; was sie ändern würde,
  * kommt als neue Änderung dazu.
@@ -97,7 +99,7 @@ export function enqueue(queue: OutboxOp[], op: OutboxOp, inflight?: string): Out
     const merged: SaveEntryOp =
       op.kind === 'entryDone'
         ? { ...pending, entry: { ...pending.entry, done: op.done }, at: op.at }
-        : { ...pending, blocks: pending.blocks.map((b) => (b.id === op.id ? { ...b, done: op.done } : b)), at: op.at }
+        : { ...pending, blocks: pending.blocks.map((b) => (b.id === op.id ? { ...b, done: op.done, done_changed: true } : b)), at: op.at }
     return editable(pending) ? queue.map((o) => (o === pending ? merged : o)) : [...queue, { ...merged, key: op.key }]
   }
 
@@ -116,6 +118,13 @@ export function enqueue(queue: OutboxOp[], op: OutboxOp, inflight?: string): Out
       ((o.kind === 'saveEntry' && o.id === op.id) ||
         (o.kind === 'entryDone' && o.id === op.id) ||
         (o.kind === 'blockDone' && touchesBlock(merged, o.id)))
+    // Haken, die noch warten und die dieses Formular nicht geändert hat, mitnehmen
+    const waiting = new Map<string, boolean>()
+    for (const o of queue) {
+      if (o.kind === 'blockDone' && superseded(o)) waiting.set(o.id, o.done)
+      else if (o.kind === 'saveEntry' && o.id === op.id) for (const b of o.blocks) if (b.done_changed) waiting.set(b.id, b.done)
+    }
+    merged.blocks = op.blocks.map((b) => (!b.done_changed && waiting.has(b.id) ? { ...b, done: waiting.get(b.id)!, done_changed: true } : b))
     return [...queue.filter((o) => !superseded(o)), merged]
   }
 
@@ -182,7 +191,11 @@ export function applyOutbox(
       const old = new Map(blocks.map((b) => [b.id, b]))
       blocks = [
         ...kept,
-        ...op.blocks.map((b) => ({ ...(old.get(b.id) ?? { user_id: userId }), ...b, entry_id: op.id }) as StudyBlock),
+        // Haken wie auf dem Server: bei bestehenden Lernzeiten zählt nur ein bewusst geänderter
+        ...op.blocks.map(({ done_changed, ...b }) => {
+          const before = old.get(b.id)
+          return { ...(before ?? { user_id: userId }), ...b, done: before && !done_changed ? before.done : b.done, entry_id: op.id } as StudyBlock
+        }),
       ]
       added = true
     }
