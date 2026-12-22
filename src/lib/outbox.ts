@@ -125,7 +125,11 @@ export function enqueue(queue: OutboxOp[], op: OutboxOp, inflight?: string): Out
       else if (o.kind === 'saveEntry' && o.id === op.id) for (const b of o.blocks) if (b.done_changed) waiting.set(b.id, b.done)
     }
     merged.blocks = op.blocks.map((b) => (!b.done_changed && waiting.has(b.id) ? { ...b, done: waiting.get(b.id)!, done_changed: true } : b))
-    return [...queue.filter((o) => !superseded(o)), merged]
+    // Platz der ersetzten Speicher-Änderung behalten: Eine Note zu einem offline angelegten Test, die dahinter
+    // wartet, käme sonst vor ihrem Test an
+    const at = queue.findIndex((o) => o.kind === 'saveEntry' && superseded(o))
+    if (at < 0) return [...queue.filter((o) => !superseded(o)), merged]
+    return queue.flatMap((o, i) => (i === at ? [merged] : superseded(o) ? [] : [o]))
   }
 
   // Abhaken ohne wartende Speicher-Änderung: frühere Haken derselben Sache ersetzen

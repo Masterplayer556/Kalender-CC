@@ -236,6 +236,19 @@ describe('Noten offline (I13)', () => {
     expect(asOutbox(JSON.parse(JSON.stringify(q)))).toHaveLength(1)
   })
 
+  it('eine Note bleibt hinter ihrem offline angelegten Test, auch wenn dieser nochmals gespeichert wird (KA-B3)', () => {
+    let q = enqueue([], save('neu', { create: true }))
+    q = enqueue(q, saveG('g1', true, { entry_id: 'neu' }))
+    q = enqueue(q, save('neu', { entry: input({ title: 'Geändert' }) }))
+    expect(q.map((o) => `${o.kind}:${o.id}`)).toEqual(['saveEntry:neu', 'saveGrade:g1'])
+    expect(q[0]).toMatchObject({ create: true, entry: { title: 'Geändert' } })
+    // Umgekehrt: Eine wartende Note, die erst danach verknüpft wird, rückt hinter den Test
+    let r = enqueue([], saveG('g1', true))
+    r = enqueue(r, save('neu', { create: true }))
+    r = enqueue(r, saveG('g1', false, { entry_id: 'neu' }))
+    expect(r.map((o) => `${o.kind}:${o.id}`)).toEqual(['saveEntry:neu', 'saveGrade:g1'])
+  })
+
   it('zeigt neue und geänderte Noten sofort, eine anderswo gelöschte nicht', () => {
     const shown = applyGradeOutbox(
       [grade('g1', { date: '2026-12-01', grade: 4 })],
