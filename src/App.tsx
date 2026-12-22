@@ -265,7 +265,6 @@ function Shell() {
     onSection: goSection,
     onAdd,
     addLabel,
-    canAdd: online || !onGradesTab, // Noten nur mit Internet
   }
 
   return (
