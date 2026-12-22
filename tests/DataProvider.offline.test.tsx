@@ -256,6 +256,18 @@ describe('Offline abhaken', () => {
     expect(data.pendingChanges).toBe(1)
   })
 
+  it('hat ein anderer Tab die Warteschlange gesendet, wartet auch hier nichts mehr (KA-B11)', async () => {
+    online = false
+    await mount()
+    await act(() => data.setEntryDone('e1', true))
+    expect(data.pendingChanges).toBe(1)
+    const key = Object.keys(localStorage).find((k) => k.includes('outbox:u'))!
+    localStorage.setItem(key, '[]')
+    await goOnline()
+    await waitFor(() => expect(data.pendingChanges).toBe(0))
+    expect(api.setDoneIfUnchanged).not.toHaveBeenCalled()
+  })
+
   it('auf dem Server inzwischen gelöscht → Server gewinnt, Hinweis', async () => {
     online = false
     await mount()
@@ -370,7 +382,7 @@ describe('Noten offline (I13)', () => {
 })
 
 describe('BM-Kreuze', () => {
-  const row = (pers: number): BmRating => ({ id: 'bm1', user_id: 'u', semester: '2026-1', subject: 'mathe' as BmRating['subject'], fach: 1, pers, updated_at: '' })
+  const row = (pers: number): BmRating => ({ id: 'bm1', user_id: 'u', semester: '2026-1', subject: 'math', fach: 1, pers, updated_at: '' })
   const shown = () => data.bm.map((r) => [r.fach, r.pers])
 
   it('springt nicht zurück, wenn während des Speicherns geladen wird (KA-B9)', async () => {

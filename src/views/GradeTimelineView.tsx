@@ -12,7 +12,7 @@ import { Icon } from '../components/Icon'
 import { useMediaQuery } from '../components/useMediaQuery'
 import { Delta, GradeBadge } from '../components/grades/GradeBadges'
 import { formatDate, formatWeekday, todayKey } from '../lib/dates'
-import { ALL_SEMESTERS, formatGrade, gradesInSemester, pickSemester, roundToHalf, semesterChoice, semesterOf } from '../lib/grades'
+import { ALL_SEMESTERS, formatGrade, gradesInSemester, pickSemester, roundToHalf, semesterChoice, semesterLabel, semesterOf } from '../lib/grades'
 import { gradeTimeline } from '../lib/gradeStats'
 import type { Grade } from '../types'
 
@@ -32,14 +32,16 @@ export function GradeTimelineView({ onOpenGrade, onBack }: { onOpenGrade: (req: 
   // Gleiches Semester wie im Noten-Tab (Einstellung "gradeSemester")
   const semester = pickSemester(prefs.gradeSemester, current.key)
 
+  // Auch das gewählte Semester anbieten, wenn dort keine Noten (mehr) sind (wie im Noten-Tab)
   const semesterOptions = useMemo(() => {
     const map = new Map([[current.key, current.label]])
     for (const g of grades) {
       const s = semesterOf(g.date)
       map.set(s.key, s.label)
     }
+    if (semester !== ALL_SEMESTERS && !map.has(semester)) map.set(semester, semesterLabel(semester))
     return [...map].sort((a, b) => b[0].localeCompare(a[0]))
-  }, [grades, current.key, current.label])
+  }, [grades, current.key, current.label, semester])
 
   // Nur Noten von Fächern, die es noch gibt (wie der Gesamtschnitt im Noten-Tab)
   const steps = useMemo(

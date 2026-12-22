@@ -345,6 +345,7 @@ export function DataProvider({ userId, children }: { userId: string; children: R
       }
       const notice = outboxNotice(skipped, failed, unlinked)
       if (notice) setSyncNotice(notice)
+      setPendingChanges(readOutbox().length) // auch, wenn ein anderer Tab die Warteschlange gesendet hat
     }))
     outboxQueue.current = job.catch(() => {})
     return outboxQueue.current
