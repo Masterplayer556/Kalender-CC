@@ -3,7 +3,7 @@
 // Die Wahl ist eine Einstellung, die auf allen Geräten gleich ist (syncedPrefs "holidayCountdown").
 
 import { comparePeriods } from './periods'
-import { addDays, parseDateKey, type DateKey } from './dates'
+import { addDays, daysBetween, parseDateKey, type DateKey } from './dates'
 import type { Period } from '../types'
 
 export interface HolidayCountdownPref {
@@ -76,6 +76,19 @@ export function lastWeekdayBefore(start: DateKey): DateKey {
   let day = addDays(start, -1)
   while ([0, 6].includes(parseDateKey(day).getDay())) day = addDays(day, -1)
   return day
+}
+
+/**
+ * Beginn der Ferien verschoben: den eingestellten Moment mitnehmen (gleiche Uhrzeit), sonst zeigte die Kachel schon
+ * am alten Datum «Ferien!». Lag er am letzten Wochentag vor den Ferien, liegt er es danach wieder; sonst wandert er um
+ * gleich viele Tage mit. null = nichts zu ändern.
+ */
+export function movedCountdown(pref: HolidayCountdownPref, period: Period, start: DateKey): HolidayCountdownPref | null {
+  const at = pref.times[period.id]
+  if (!at || start === period.start_date) return null
+  const [day, time] = at.split('T')
+  const next = day === lastWeekdayBefore(period.start_date) ? lastWeekdayBefore(start) : addDays(day, daysBetween(period.start_date, start))
+  return { ...pref, times: { ...pref.times, [period.id]: `${next}T${time}` } }
 }
 
 /** Phase des Countdowns: Je näher die Ferien, desto dramatischer die Bühne (Farben, Puls, Spruch). */
