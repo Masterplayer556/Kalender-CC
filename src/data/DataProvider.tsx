@@ -320,6 +320,7 @@ export function DataProvider({ userId, children }: { userId: string; children: R
   const flushOutbox = useCallback(() => {
     const job = outboxQueue.current.then(() => withOutboxLock(outboxKey, async () => {
       let skipped = 0
+      let unlinked = 0
       const failed: string[] = []
       while (navigator.onLine) {
         const op = readOutbox()[0]
@@ -328,6 +329,7 @@ export function DataProvider({ userId, children }: { userId: string; children: R
         try {
           const applied = await sendOutboxOp(op)
           if (!applied) skipped++ // gelöscht oder auf dem Server neuer: Der Server gewinnt
+          if (applied === 'unlinked') unlinked++
         } catch (err) {
           if (isRetryable(err)) break // bleibt in der Warteschlange, nächster Versuch später
           failed.push(friendlyError(err))
@@ -336,7 +338,7 @@ export function DataProvider({ userId, children }: { userId: string; children: R
         }
         writeOutbox(dequeue(readOutbox(), op.key))
       }
-      const notice = outboxNotice(skipped, failed)
+      const notice = outboxNotice(skipped, failed, unlinked)
       if (notice) setSyncNotice(notice)
     }))
     outboxQueue.current = job.catch(() => {})
