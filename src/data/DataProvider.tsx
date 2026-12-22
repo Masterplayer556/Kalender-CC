@@ -371,6 +371,12 @@ export function DataProvider({ userId, children }: { userId: string; children: R
     bmMissing: cached?.bmMissing ?? false,
   })
 
+  /**
+   * BM-Kreuze, deren Speichern noch läuft oder erst nach dem Beginn eines Ladens fertig wurde (savedAt): Dieses
+   * Laden kennt sie noch nicht, sie bleiben darüber gelegt.
+   */
+  const bmSaves = useRef(new Map<string, BmChange>())
+
   /** Alles laden – oder mit `only` nur einzelne Tabellen (Realtime-Meldung). */
   const reload = useCallback(
     async (only?: LoadKey[]) => {
@@ -432,7 +438,8 @@ export function DataProvider({ userId, children }: { userId: string; children: R
         if (changed('grades', shownGrades)) setGrades(shownGrades)
         if (changed('attachments', s.attachments)) setAttachments(s.attachments)
         if (changed('periods', s.periods)) setPeriods(s.periods)
-        if (changed('bm', s.bm)) setBm(s.bm)
+        const shownBm = [...bmSaves.current.values()].filter((c) => (c.savedAt ?? Infinity) >= startedAt).reduce((list, c) => withBm(list, c, userId), s.bm)
+        if (changed('bm', shownBm)) setBm(shownBm)
         setGradesMissing(s.gradesMissing)
         setPeriodsMissing(s.periodsMissing)
         setBmMissing(s.bmMissing)
@@ -560,17 +567,16 @@ export function DataProvider({ userId, children }: { userId: string; children: R
       if (!navigator.onLine) return Promise.reject(new Error('Offline – Änderungen nicht möglich'))
       // Sofort anzeigen (ohne auf den Server zu warten)
       delete loadedJson.current.bm
-      setBm((list) => {
-        const rest = list.filter((r) => !(r.semester === semester && r.subject === subject))
-        const old = list.find((r) => r.semester === semester && r.subject === subject)
-        const row: BmRating = old
-          ? { ...old, fach, pers }
-          : { id: `lokal-${semester}-${subject}`, user_id: userId, semester, subject, fach, pers, updated_at: new Date().toISOString() }
-        return [...rest, row]
-      })
+      const change: BmChange = { semester, subject, fach, pers }
+      const bmKey = `${semester}:${subject}`
+      bmSaves.current.set(bmKey, change) // ersetzt ein früheres Kreuz desselben Fachs
+      setBm((list) => withBm(list, change, userId))
       const job = bmQueue.current.then(() => api.saveBmRating(semester, subject, fach, pers))
       bmQueue.current = job.catch(() => {})
-      return job.catch(async (err) => {
+      return job.then(() => {
+        change.savedAt = Date.now()
+      }, async (err) => {
+        if (bmSaves.current.get(bmKey) === change) bmSaves.current.delete(bmKey)
         await reload() // Server-Stand wieder anzeigen
         throw new Error(friendlyError(err))
       })
@@ -721,6 +727,24 @@ export function DataProvider({ userId, children }: { userId: string; children: R
 /** Stand der Zeile, wie ihn das Gerät zuletzt vom Server kannte (für Konflikte, lib/outbox.ts) */
 function baseOf(row: { updated_at?: string } | undefined): string | undefined {
   return row?.updated_at || undefined
+}
+
+interface BmChange {
+  semester: string
+  subject: BmSubject
+  fach: number
+  pers: number
+  savedAt?: number // gespeichert um (ms); fehlt, solange das Speichern läuft
+}
+
+/** BM-Kreuze eines Fachs in der Liste ersetzen (oder neu anlegen) */
+function withBm(list: BmRating[], { semester, subject, fach, pers }: BmChange, userId: string): BmRating[] {
+  const rest = list.filter((r) => !(r.semester === semester && r.subject === subject))
+  const old = list.find((r) => r.semester === semester && r.subject === subject)
+  const row: BmRating = old
+    ? { ...old, fach, pers }
+    : { id: `lokal-${semester}-${subject}`, user_id: userId, semester, subject, fach, pers, updated_at: new Date().toISOString() }
+  return [...rest, row]
 }
 
 /** Liste → Map nach Schlüssel (ohne Schlüssel: weggelassen). Einmal durch die Liste statt immer neu kopieren. */
