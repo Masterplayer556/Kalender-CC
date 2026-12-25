@@ -44,7 +44,7 @@ export function blockMinutes(b: Pick<StudyBlock, 'starts_at' | 'ends_at'>): numb
 
 /**
  * Geplante und erledigte Lernzeit der übergebenen Lernzeiten (z. B. die der laufenden Woche), gesamt
- * und pro Fach. Eine IVE-Lektion mit 45 Minuten zählt so weniger als ein Abend mit 3 Stunden.
+ * und pro Fach. Eine Lektion mit 45 Minuten zählt so weniger als ein Abend mit 3 Stunden.
  */
 export function studyWeek(blocks: StudyBlock[], subjectOf: (b: StudyBlock) => string | null): StudyWeek {
   const bySubject = new Map<string | null, StudyTime>()
