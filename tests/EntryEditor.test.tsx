@@ -50,6 +50,7 @@ beforeEach(() => {
     gradesByEntry: new Map(),
     subjects: [],
     periods: [],
+    prefs: {},
     saveEntry,
     deleteEntry: vi.fn(),
     restoreEntry: vi.fn(),

@@ -78,7 +78,7 @@ describe('Lernwoche in Stunden', () => {
   const subjects: Record<string, string | null> = { e1: 'mathe', e2: 'franz', e3: null }
 
   it('zählt Minuten statt Blöcke', () => {
-    const w = studyWeek([block('ive', '14:30', '15:15', true), block('abend', '17:00', '20:00')], (b) => subjects[b.entry_id])
+    const w = studyWeek([block('lektion', '10:00', '10:45', true), block('abend', '17:00', '20:00')], (b) => subjects[b.entry_id])
     expect(w.planned).toBe(45 + 180)
     expect(w.done).toBe(45)
   })

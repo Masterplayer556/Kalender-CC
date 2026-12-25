@@ -2,7 +2,7 @@
 
 import { addDays, formatDate, formatWeekday, timeToMinutes, todayKey, type DateKey } from '../lib/dates'
 import { useData } from '../data/DataProvider'
-import { IVE_SLOTS, nextIveBlock } from '../lib/ive'
+import { asFixedLessons, nextLessonBlock } from '../lib/fixedLessons'
 import { blockTerms } from '../lib/categories'
 import type { Category, StudyBlockInput } from '../types'
 import { Icon } from './Icon'
@@ -30,7 +30,8 @@ export function StudyBlocksEditor({
   category: Category
   disabled: boolean
 }) {
-  const { periods } = useData()
+  const { periods, prefs } = useData()
+  const lessons = asFixedLessons(prefs.fixedLessons)
   const terms = blockTerms(category)
   const update = (i: number, patch: Partial<StudyBlockInput>) =>
     onChange(blocks.map((b, j) => (j === i ? { ...b, ...patch } : b)))
@@ -100,18 +101,18 @@ export function StudyBlocksEditor({
         <Icon name="plus" /> {terms.one} hinzufügen
       </button>
 
-      {/* Schnellwahl: feste IVE-Lektionen in der Schule */}
-      <div className="mt-2 flex flex-wrap gap-2">
-        {IVE_SLOTS.map((slot) => (
+      {/* Schnellwahl: eigene feste Lektionen (erfasst unter "Mehr") */}
+      <div className="mt-2 flex flex-wrap gap-2 empty:hidden">
+        {lessons.map((slot, i) => (
           <button
-            key={slot.label}
+            key={i}
             type="button"
             className="chip flex-1 justify-center border-(--line) font-semibold"
             disabled={disabled}
             title={`${slot.start}–${slot.end}`}
             onClick={() => {
               const now = new Date()
-              onChange([...blocks, nextIveBlock(slot, blocks, todayKey(), now.getHours() * 60 + now.getMinutes(), periods)])
+              onChange([...blocks, nextLessonBlock(slot, blocks, todayKey(), now.getHours() * 60 + now.getMinutes(), periods)])
             }}
           >
             {slot.label}

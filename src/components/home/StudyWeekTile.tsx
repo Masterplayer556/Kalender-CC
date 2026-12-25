@@ -15,7 +15,7 @@ import { Tile } from './Tile'
 export function StudyWeekTile({ weekBlocks, onOpenBlock }: { weekBlocks: StudyBlock[]; onOpenBlock: (id: string) => void }) {
   const { entryById, subjectById } = useData()
   const colorOf = (b: StudyBlock) => entryColor(entryById.get(b.entry_id)!, subjectById)
-  // Lernzeit in Minuten (eine IVE-Lektion zählt weniger als ein ganzer Abend), gesamt und pro Fach
+  // Lernzeit in Minuten (eine einzelne Lektion zählt weniger als ein ganzer Abend), gesamt und pro Fach
   const study = studyWeek(weekBlocks, (b) => entryById.get(b.entry_id)?.subject_id ?? null)
   const golden = nextGolden(weekBlocks, useClock())
   const goldenEntry = golden && entryById.get(golden.block.entry_id)

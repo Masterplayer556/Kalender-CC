@@ -1,8 +1,9 @@
-// Fächer verwalten (anlegen, umbenennen, Farbe wählen, löschen), Ferien & freie Tage, Konto.
+// Fächer verwalten (anlegen, umbenennen, Farbe wählen, löschen), Ferien & freie Tage, feste Lernlektionen, Konto.
 
 import { useState } from 'react'
 import { useAuth } from '../data/AuthProvider'
 import { useData } from '../data/DataProvider'
+import { FixedLessonsSection } from '../components/FixedLessonsSection'
 import { Icon } from '../components/Icon'
 import { ThemePicker } from '../components/ThemePicker'
 import { SUBJECT_PALETTE } from '../lib/categories'
@@ -237,6 +238,7 @@ export function SubjectsView({ onOpenPeriod }: { onOpenPeriod: (req: PeriodReque
         <div className="space-y-6">
           <ThemePicker />
           <PeriodsSection onOpenPeriod={onOpenPeriod} />
+          <FixedLessonsSection />
           <AccountSection />
         </div>
         <div className="space-y-4">
